@@ -1,7 +1,7 @@
 <p align="center"><img src="desktop/mark.svg" width="84" alt=""></p>
 <h1 align="center">kstudio</h1>
 <p align="center">Chat with local AI, review code and control Mac apps by voice.</p>
-<p align="center"><strong>In development</strong> · <a href="#build-on-macos">Build on macOS</a> · <a href="#privacy-and-setup">Privacy</a> · <a href="#testing">Testing</a></p>
+<p align="center"><strong>In development</strong> · <a href="https://www.karthiksreenivasanp.social/kstudio/">Product tour</a> · <a href="#build-on-macos">Build on macOS</a> · <a href="#privacy-and-setup">Privacy</a> · <a href="#testing">Testing</a></p>
 
 ![Dark theme showing the kstudio chat screen, project sidebar, pixel companion and Talk button](docs/screenshots/home.png)
 
