@@ -1,16 +1,34 @@
-<img src="desktop/mark.svg" width="88" alt="kstudio icon">
+<p align="center"><img src="desktop/mark.svg" width="84" alt=""></p>
+<h1 align="center">kstudio</h1>
+<p align="center">Chat with local AI, review code and control Mac apps by voice.</p>
+<p align="center"><strong>In development</strong> · <a href="#build-on-macos">Build on macOS</a> · <a href="#privacy-and-setup">Privacy</a> · <a href="#testing">Testing</a></p>
 
-# kstudio
+![Dark theme showing the kstudio chat screen, project sidebar, pixel companion and Talk button](docs/screenshots/home.png)
 
-A macOS desktop assistant for local chat, project work and voice commands. Built with Swift, AppKit, WebKit and Python.
+kstudio runs Gemma locally through Ollama. Start a temporary chat for a quick question, or keep related conversations together with collections and pins.
 
-- Chat using Gemma through Ollama. Organize conversations with names, collections and pins.
-- Open a project, preview files and Git changes, and review proposed edits before saving.
-- Use **Talk** or Control–Option–Space to start a Mac task. Control–Option–Escape stops the task.
-- Choose a pixel companion in **Settings → Voice & pet**.
-- Use **+** to attach files, select skills, search in Safari or review a prompt before sharing it with a cloud provider.
+## Project workspace
+
+Open a folder and read the source alongside the conversation. Select a file to add context, compare Git changes and review edits before saving.
+
+![Light theme showing a sample Python code review beside the original streak.py file](docs/screenshots/workspace.png)
+
+## Apps and preferences
+
+| Apps & tools | Settings |
+| :--- | :--- |
+| [![App picker with GitHub, Figma, Canva, Safari, Apple Intelligence and Image Playground](docs/screenshots/apps.png)](docs/screenshots/apps.png) | [![General settings for theme, text size, keyboard behavior and history](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
+| Choose an integration, search in Safari or review a prompt before sending it to a cloud provider. | Change the theme, control chat history or choose a companion under **Voice & pet**. |
+
+*Screenshots use sample projects and conversations. Select an image to see it at full size.*
+
+## Voice controls
+
+Choose **Talk** or press <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>Space</kbd> to start a Mac task. Press <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>Esc</kbd> to stop it.
 
 ## Build on macOS
+
+Built with Swift, AppKit, WebKit and Python.
 
 Use a recent macOS SDK with Foundation Models and Image Playground support, Swift, Node.js and Python 3.14 from python.org. The native launcher expects Python at `/Library/Frameworks/Python.framework/Versions/3.14/bin/python3`. Install Ollama separately and have `gemma4:12b` available for local inference.
 
