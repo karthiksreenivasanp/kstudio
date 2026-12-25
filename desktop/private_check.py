@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as tmp:
  (project/'.env').write_text('synthetic')
  (project/'alias').symlink_to(project/'.env')
  def rpc(req):
-  if req['op'] in ('companion','activity'):return dict(ok=True,result=True)
+  if req['op'] in ('companion','activity','thermal'):return dict(ok=True,result=True)
   if req['op']=='add':req['path']=str(project)
   try:return dict(ok=True,result=b.work(req))
   except Exception as e:print(type(e).__name__,str(e)[:120]);return dict(ok=False,error='Check failed')
@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
   page.reload();page.click('#settings')
   expect(page.locator('#size')).to_have_value('18');expect(page.locator('#theme')).to_have_value('light')
   page.select_option('#theme','dark');page.select_option('#size','15');page.click('#apply')
-  page.click('#add');page.get_by_title('example.md').click()
+  page.get_by_title('Demo',exact=True).first.click();page.get_by_title('example.md').click()
   expect(page.locator('#preview')).to_contain_text('Before')
   page.click('#attach');expect(page.locator('#attached')).to_be_visible()
   page.click('#edit');page.fill('#source','After\n');page.click('#review');expect(page.locator('#patch')).to_contain_text('+After')

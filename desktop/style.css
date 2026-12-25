@@ -42,13 +42,17 @@ input[type=checkbox]{width:17px;height:17px}h3{font-size:14px;margin:22px 0 12px
 #tools .body{padding-top:7px}#toolNav{border-bottom:1px solid var(--line);padding-bottom:10px}
 #result,#detailsText{white-space:pre-wrap;overflow-wrap:anywhere;max-height:34vh;overflow:auto;font:13px/1.6 Menlo,monospace;background:var(--panel);padding:14px;border-radius:10px}
 #resultBox{margin-top:18px;border-top:1px solid var(--line)}#picture{width:100%;max-height:40vh;object-fit:contain}
-#tools button:not(.primary):hover,#smart.selected{color:var(--blue)}#services{white-space:pre-line}
+#tools button:not(.primary):hover,#smart.selected{color:var(--blue)}
 #tools button.primary,#confirm .primary{color:#182334}
 #landing{overflow:auto}#bottom{max-height:60vh;overflow:auto}
 #hero{margin:auto;padding:0;transition:transform .16s ease}#hero:hover{background:none;transform:rotate(-6deg) translateY(-3px)}
 #cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
 #cards .appCard{padding:15px;justify-content:flex-start;text-align:left;gap:12px;background:var(--box);border:1px solid var(--line);border-radius:14px}
 #cards .appCard.selected,#cards .appCard:hover{border-color:var(--blue)}
+.appLogo{display:grid;place-items:center;flex:none;width:34px;height:34px;overflow:hidden;border-radius:9px;background:#fff;border:1px solid #0000000c}
+.appLogo img{display:block;width:100%;height:100%;object-fit:cover}
+#cardGmail .appLogo img,#cardGithub .appLogo img{object-fit:contain;padding:2px}
+.appLogo img[alt='']{color:transparent}
 .appCard small{display:block;margin-top:4px;font-size:12px}
 #accountPanel,#applePanel{padding:10px 14px 14px;border:1px solid var(--line);border-radius:14px}
 #accountPanel button{margin-top:8px}
@@ -74,7 +78,7 @@ details{margin:16px 0 4px;font-size:13px}summary{padding:8px 0;cursor:pointer;co
 #rail .glyph{display:grid;place-items:center;width:20px}
 #history{min-height:80px}
 #history small{padding:10px;display:block}
-#projects:empty,.caption:has(+#projects:empty),#sub:empty{display:none}
+#projects:empty,#sub:empty{display:none}
 #ideas{margin-top:20px;flex-wrap:wrap}
 #box:focus-within,#search:focus{border-color:color-mix(in srgb,var(--blue) 44%,var(--line))}
 #box{transition:border-color .16s}
@@ -130,4 +134,140 @@ dialog[open],#quick:popover-open,[data-page]:not([hidden]){animation:arrive .14s
 @media(max-width:980px){
  body:has(#panel:not([hidden])) #rail{display:none}
  body:has(#panel:not([hidden])) #actions{flex-wrap:wrap}
+}
+#artboard{background:var(--rail);padding:12px;border-radius:12px;margin:10px 0}
+#canvas{display:block;max-width:100%;height:auto;margin:auto;touch-action:none;cursor:move;border-radius:9px}
+#canvas:focus-visible{outline:2px solid var(--blue)}
+#design .row{margin:10px 0}
+#design :is(select,input){width:auto;min-width:0;margin:0}
+#design #copyText{flex:1}
+#design #tint{width:44px;height:34px;padding:3px}
+#roster,#designNote{white-space:pre-wrap;overflow-wrap:anywhere}
+#tools summary{padding:10px 0;cursor:pointer}
+#tools details{margin:9px 0;border-top:1px solid var(--line)}
+#keyRows .row{padding:4px 0;border-bottom:1px solid var(--line)}
+#engineState{font-size:12px;color:var(--mid)}
+#tools #model{flex:1;min-width:0;margin:0}
+#tools #toolNav{gap:2px}
+#tools #toolNav button{padding:8px}
+/* Project navigation and lightweight app sheets */
+#rail{padding-top:16px;width:clamp(212px,19vw,263px)}
+#rail .caption{height:28px;margin:12px 2px 3px 10px}
+#rail .caption button,#history .collection button,#projects .row>button:last-child,#history .editChat{font-size:15px;letter-spacing:0;min-width:28px;height:28px;padding:0 5px}
+#rail .row{gap:1px}
+#history .row>.left,#projects .row>.left{flex:1;min-width:0}
+#history .editChat,#projects .row>button:last-child{opacity:.5;font-size:10px}
+#history .row:hover .editChat,#projects .row:hover>button:last-child{opacity:1}
+#history .collection{margin:4px 2px 2px 10px;color:var(--blue)}
+#history .selected{color:var(--ink)}
+#projects{flex:none;max-height:23vh}
+#projects .truncate{min-width:0}
+#rail #search{height:34px;flex:none}
+#history{margin-bottom:10px}
+#knownFolders,#artActions{flex-wrap:wrap}
+#knownFolders button,#projectActions button,#imageNav button{font-size:13px}
+#knownFolders button{background:var(--hover);margin:6px 0;max-width:150px;overflow:hidden}
+#projectActions{padding:4px 8px;flex-wrap:wrap}
+#projectForm .row{margin:10px 0}
+#projectForm footer{border-top:1px solid var(--line);padding-top:12px;margin-bottom:0}
+#projectRoot,#sources{font-size:13px;color:var(--mid)}
+#projectForm #driveId,#tools #url{margin:0;flex:1;min-width:140px}
+#installed,#downloads,#device,#skillList,#sources{border-radius:12px;background:var(--hover);padding:0 12px}
+#sources:empty{display:none}
+#skillList{max-height:38vh;overflow:auto}
+#skillList label,.fact{margin:0;min-height:42px;border-bottom:1px solid var(--line)}
+#skillList label:last-child,.fact:last-child{border:0}
+.fact{font-size:13px;gap:10px}
+.fact button,#keyRows button,.appCard,#projectForm .row button:not(.primary),#artActions button:not(.primary){background:var(--hover)}
+.fact button:hover,#artActions button:hover,#keyRows button:hover{background:var(--line)}
+#modelNotice,#health,#modeHint{font-size:12px;display:block;margin-top:12px;color:var(--blue)}
+#tools #cards{grid-template-columns:repeat(3,1fr);gap:9px}
+#tools .appCard{padding:14px;font-size:14px;font-weight:500;gap:10px}
+#accountPanel,#mcpPanel{padding:12px 16px;border-radius:14px;background:var(--panel)}
+#params pre{overflow:auto;white-space:pre-wrap;max-height:180px;font-size:12px;overflow-wrap:anywhere}
+#params textarea{margin:9px 0}
+#art #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;min-height:140px;align-content:start}
+#gallery button{padding:0;border-radius:12px;overflow:hidden}
+#gallery img{width:100%;aspect-ratio:1;object-fit:cover;transition:transform .2s}
+#gallery img:hover{transform:scale(1.045)}
+#picture,.msg.image img{border-radius:15px;display:block;margin:12px auto}
+.msg.image img{cursor:pointer;width:min(100%,410px);max-height:52vh;object-fit:contain}
+#actions{flex-wrap:wrap}
+#prefs[open]{height:min(555px,90vh);width:min(760px,94vw)}
+#prefs #modeSelect{width:49%}
+#panel{min-width:315px}#panel header{gap:1px;font-size:13px}
+#panel header b{overflow:hidden;text-overflow:ellipsis}
+#bottom{margin-top:auto}#landing{margin:auto auto 0}
+#bottom:has(#flag:empty) #flag{display:none}
+#tools #accountPanel select{height:34px;padding:0 8px}
+#rail button:focus-visible{opacity:1}
+@media(max-width:900px){#tools #cards{grid-template-columns:repeat(2,1fr)}#rail{width:204px}#bottom{padding:0 12px 10px}}
+@media(prefers-reduced-motion:no-preference){#gallery,#accountPanel,#maker,#mcpPanel{animation:arrive .16s ease-out}}
+#iconOptions select{margin:0}
+#cardCustomMCP{grid-column:1/-1}
+#apps #cards{margin-bottom:10px}
+#tools #cards .appCard{min-height:54px}
+#tools #accountPanel:not([hidden]),#apps #mcpPanel:not([hidden]){animation:none}
+#actions #send:disabled{opacity:.42}
+#params>input,#accountPanel select,#projectForm :is(input,textarea){min-height:37px}
+#tools #url{min-height:36px}
+
+/* Chat Markdown and local clipboard controls */
+.assistant>:is(p,ul,ol,.snippet){margin:0 0 1em}
+.assistant>:is(h1,h2,h3,h4,h5,h6){font-weight:620;line-height:1.35;margin:1.25em 0 .55em;letter-spacing:-.015em}
+.assistant h1{font-size:1.42em}.assistant h2{font-size:1.26em}.assistant h3{font-size:1.12em}
+.assistant :is(h4,h5,h6){font-size:1em}
+.assistant>:first-child{margin-top:0}.assistant>:last-child{margin-bottom:0}
+.assistant :is(ul,ol){padding-inline-start:1.45em}
+.assistant li+li{margin-top:.3em}
+.assistant strong code{font-weight:600}
+.snippet{background:var(--box);border-radius:13px;border:1px solid var(--line);min-width:0}
+.snippetBar{position:sticky;top:-30px;z-index:1;display:flex;align-items:center;padding:4px 6px 4px 14px;color:var(--mid);font-size:12px;background:var(--box);border-radius:13px 13px 0 0;border-bottom:1px solid var(--line);user-select:none;-webkit-user-select:none}
+.snippetBar button{padding:6px 10px;min-width:98px;color:var(--ink);gap:7px;font-weight:500}
+.snippetBar button:before{content:'';width:9px;height:10px;border:1.2px solid currentColor;border-radius:2px;box-shadow:-3px -3px 0 -1px var(--box),-3px -3px 0 0 currentColor;margin-left:3px}
+.assistant .snippet pre{margin:0;padding:14px 16px;white-space:pre;overflow-x:auto;tab-size:4;background:none;user-select:text;-webkit-user-select:text}
+.snippet pre code{background:none;border-radius:0;padding:0;font:inherit}
+
+/* Agents and sessions share the same sidebar, controls and keyboard states. */
+#rail>.left{flex:none}
+#lead{width:auto;max-width:140px;height:31px;font-size:13px;color:var(--mid);margin:0;padding:0 5px;border:0;background:transparent;text-overflow:ellipsis;cursor:pointer}
+#lead:hover,#lead:focus-visible{background:var(--hover);color:var(--ink)}
+#lead.remote,#dateState,#clockConnect,#clockEdit{color:var(--blue)}
+#sessionDot{width:7px;height:7px;background:var(--blue);margin-left:auto;border-radius:50%}
+dialog.manager{width:min(748px,94vw);overflow:hidden}
+.manager .split{display:grid;grid-template-columns:207px minmax(0,1fr);height:min(506px,87vh - 59px)}
+.manager nav,.manager .body{overflow:auto;min-height:0}
+.manager nav{background:var(--rail);padding:12px;border-right:1px solid var(--line)}
+.manager nav>.left{margin:0 0 7px;color:var(--blue)}
+.manager .entry{display:grid;gap:3px;text-align:left;justify-content:stretch;width:100%;grid-template-columns:minmax(0,1fr);padding:10px;margin:2px 0}
+.manager .entry.selected{background:var(--box)}
+.manager .body{padding:20px 24px}
+.manager h3{margin:16px 0 8px}
+.manager input:not([type=checkbox]),.manager select{height:36px;min-width:0;padding:0 9px}
+.manager textarea{min-height:78px;resize:vertical}
+.manager .managerActions{margin-top:19px;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding-top:14px}
+.manager .primary{padding:8px 16px}
+#helpers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:132px;overflow:auto;margin-bottom:9px}
+#helpers>small{grid-column:1/-1}
+#helpers label{margin:0;padding:6px 9px 6px 4px;border-radius:9px;background:var(--hover);cursor:pointer}
+#helpers input{flex:none;accent-color:var(--blue)}
+#helpers label:has(:checked){background:var(--box)}
+#dateList>small{padding:10px}
+#datePrompt{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+#dateInfo,#autoTeam,#refreshDates{color:var(--mid);font-size:13px}
+#dateError,#removePerson:hover,#removeDate:hover{color:#df8963}
+#dateTitle{overflow-wrap:anywhere}
+#clockHint{display:flex;gap:10px;align-items:center;margin:9px 0}
+#calendar .grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+#prefs details{margin-top:14px;line-height:1.55;font-size:13px}
+#prefs summary{cursor:pointer}
+@media(max-height:650px){#rail{padding-top:7px}#rail>.left{height:33px}#rail .caption{margin-top:5px}#projects{max-height:14vh}#rail #search{margin-top:6px}#history{min-height:58px}}
+.manager>header{padding:0 18px}
+#calendar .managerActions{margin-top:10px;padding-top:10px}
+@media(max-height:680px){
+ .manager .body{padding:12px 18px}
+ .manager textarea{height:64px;min-height:60px}
+ .manager label{margin:3px 0 8px}
+ .manager .managerActions{margin-top:10px;padding-top:9px}
+ #dateHint{font-size:11.5px}
 }

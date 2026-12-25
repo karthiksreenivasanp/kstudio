@@ -1,117 +1,153 @@
 <!doctype html><html><head><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"><style>
 *{box-sizing:border-box}body{margin:0;display:flex;height:100vh;background:#19191b;color:#ededf0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;color-scheme:dark}button,input,textarea{font:inherit;color:inherit;border:0;background:none;outline:none}button{cursor:pointer;display:flex;gap:9px;align-items:center;justify-content:center;padding:8px 10px;border-radius:9px;white-space:nowrap}button:hover,.selected{background:#ffffff12;color:white}button:focus-visible{outline:2px solid #9bc6ff}button:disabled{opacity:.45}aside,main,section{display:flex;flex-direction:column;min-width:0}aside{width:235px;background:#202023;border-right:1px solid #343437;padding:0 12px 12px;flex-shrink:0}main{flex:1}section{width:34%;border-left:1px solid #39393d;background:#151517;min-width:265px}header{display:flex;align-items:center;gap:8px;height:55px;padding:0 14px;border-bottom:1px solid #313135;flex-shrink:0}aside header{height:68px;gap:11px;padding:0 7px;font-size:20px;letter-spacing:-.5px;font-weight:600;border:none}b{font-weight:600}.grow{flex:1;min-width:0}.dim,small{color:#a7a7af}small{font-size:12px}.scroll{overflow:auto;min-height:0}.row{display:flex;align-items:center;gap:6px}.left{justify-content:flex-start;width:100%;text-align:left}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.glyph{font-size:18px;line-height:18px;color:#cbcbd2}#brand{background:#d6e4ff;color:#182541;width:33px;height:33px;text-align:center;border-radius:50%;line-height:25px}#search{background:#ffffff0a;border:1px solid #37373c;border-radius:9px;padding:8px 10px;width:100%;margin:14px 0 6px}.caption{color:#96969f;font-size:12px;font-weight:600;margin:19px 9px 6px}.footer{border-top:1px solid #38383c;padding:15px 5px 3px;display:flex;gap:8px;align-items:center}.dot{background:#7fcba7;border-radius:50%;width:7px;height:7px}#thread{padding:25px max(24px,(100% - 760px)/2);overflow-wrap:anywhere}#landing{margin:auto;max-width:570px;text-align:center;padding:28px}h1{font-size:29px;letter-spacing:-.9px;margin:15px 0 9px}#landing p{color:#aaaab3;line-height:1.55;margin:8px auto 22px}.mark{font-size:36px;color:#b8cbff}#ideas{justify-content:center;flex-wrap:wrap}#ideas button{border:1px solid #3c3c41;border-radius:20px;color:#d8d8de;font-size:13px}.msg{font-size:15px;line-height:1.62;white-space:pre-wrap;margin-bottom:22px}.user{width:fit-content;max-width:86%;margin-left:auto;background:#303034;border-radius:18px;padding:10px 15px}.tool{color:#aaaab2;font-size:12px;margin:6px 0 9px}.assistant{padding:3px 0}.assistant pre,code{background:#26262a;font:13px/1.6 Menlo,monospace;border-radius:5px;padding:2px 4px}.assistant pre{padding:13px;overflow:auto}#bottom{padding:0 18px 14px;width:100%;max-width:800px;align-self:center}#box{border:1px solid #48484c;border-radius:20px;background:#2b2b2f;padding:13px 13px 10px;box-shadow:0 6px 20px #0002}textarea{width:100%;resize:none;line-height:1.5;max-height:190px;display:block}#send{background:white;color:#141416;font-size:21px;border-radius:50%;height:32px;width:32px}#status{font-size:12px;text-align:center;padding-top:9px;color:#9999a2}#notice{color:#ffcf97;white-space:pre-wrap;max-height:130px;overflow:auto;margin:6px 0;overflow-wrap:anywhere}#approval{padding:12px;background:#302c26;border:1px solid #746343;border-radius:12px;margin:8px 0}#request{white-space:pre-wrap;overflow:auto;max-height:180px;overflow-wrap:anywhere}#tabs{display:flex;padding:10px;border-bottom:1px solid #343437;gap:5px;align-items:center}#tabs button{font-size:13px}#files{padding:9px}#preview{font:12.5px/1.65 Menlo,monospace;white-space:pre;margin:0;padding:16px;color:#e3e3e7;tab-size:4}.lines{color:#83838c;user-select:none;-webkit-user-select:none}#path{font:12px Menlo;direction:rtl;text-align:left}#details{padding:0 12px;min-height:38px}#mode{font-size:12px;color:#c0c1ca}#history button{font-size:13px;color:#ccccd2;padding:9px 10px}#projects button{margin:3px 0}#projects{max-height:30vh;overflow:auto}button.primary{background:#dae5ff;color:#182334}#crumb{font-size:15px}#flag{font-size:12px;color:#aebfdc} [hidden]{display:none!important}
 </style><link rel="stylesheet" href="style.css"></head><body>
-<aside id="rail"><header><img id="brand" src="mark.png" alt="">kstudio</header>
+<aside id="rail">
 <button id="chat" class="left"><span class="glyph">✎</span> New chat</button>
-<button id="add" class="left"><span class="glyph">＋</span> Open project</button>
-<button id="macButton" class="left"><span class="glyph">⌘</span> Mac Control</button>
+<button class="left" id="agents"><span class="glyph"></span>Agents</button>
+<button class="left" id="buildOpen"><span class="glyph"></span>Build</button>
+<button class="left" id="schedule"><span class="glyph"></span>Schedule<span id="sessionDot" hidden></span></button>
 <button class="left" id="studio"><span class="glyph">✧</span> Apps & tools</button>
+<button class="left" id="images"><span class="glyph"></span>Images</button>
 <input id="search" type="search" placeholder="Search chats">
-<div class="caption">Projects</div><div id="projects"></div>
+<div class="caption row"><span class="grow">Projects</span><button id="add" title="New project" aria-label="New project">＋</button></div><div id="projects"></div>
 <div class="caption row"><span class="grow">Chats</span><button id="refresh" title="Refresh">↻</button></div><div class="scroll grow" id="history"></div>
 <div class="footer"><button class="left" id="settings" title="Settings"><span class="glyph"></span>Settings</button></div></aside>
 <main><header><button id="toggle" title="Toggle sidebar">◧</button><b id="crumb" class="grow truncate">Chat</b><button id="temp" title="Temporary chat">Temporary</button><button id="menu" title="Conversation options">•••</button><button id="new">New chat</button><button id="show" title="Toggle project files">◨ Files</button></header>
-<div id="landing"><button id="hero" title="Choose a companion"></button><h1 id="greet">What’s on your mind?</h1><p id="sub"></p><div class="row" id="ideas"></div></div>
+<div id="landing"><h1 id="greet">What’s on your mind?</h1><p id="sub"></p><div class="row" id="ideas"></div></div>
 <div id="thread" class="grow scroll" hidden></div>
 <div id="bottom"><div id="flag"></div><div id="notice"></div><div id="attached" hidden><span class="truncate grow" id="attachedName"></span><button id="detach">×</button></div>
 <div id="box"><textarea id="prompt" rows="2" placeholder="Message kstudio…" maxlength="8500" spellcheck="false"></textarea>
 <div class="row" id="actions">
 <button id="more" popovertarget="quick" title="Add files and tools">＋</button>
-<button id="activeSkill" hidden></button><button id="activeContext" hidden>Project context ×</button>
+<select id="lead" aria-label="Chat agent" title="Chat agent"><option value="main">Main</option></select>
+<button id="activeSkill" hidden></button>
 <span class="grow"></span><button id="mic" title="Dictate a message">Dictate</button>
-<button id="startVoice" title="Talk to kstudio · ⌃⌥Space">Talk</button><button id="send" title="Send">↑</button>
+<button id="send" title="Send">↑</button>
 </div></div>
 <div popover id="quick">
-<button id="paper">Attach file</button><button id="skill">Skills</button><button id="smart">Use project context</button>
-<button id="safariOpen">Search in Safari</button><button id="quickBuild">Build</button><button id="quickHybrid">Cloud review</button>
+<button id="paper">Attach files</button><button id="photo">Attach image</button>
+<button id="safariOpen">Web search</button><button id="skill">Skills</button>
 <button id="readAloud">Read reply aloud</button><button id="retry">Reuse question</button>
 </div></div></main>
-<section id="panel" hidden><header><b class="grow">Workspace</b><button id="close">×</button></header><div id="tabs"><button id="browse">Files</button><button id="changes">Changes</button><span class="grow"></span><button id="diff" hidden>Diff</button><button id="copy" hidden>Copy</button></div><div id="details" class="row"><button id="up">‹</button><div id="path" dir="auto" class="truncate grow"></div></div><div id="files" class="scroll grow"></div><div id="fileTools" class="row" hidden><button id="attach">＋ Context</button><button id="edit">Edit</button></div><pre id="preview" class="scroll grow" hidden></pre></section>
+<section id="panel" hidden><header><b class="grow">Workspace</b><button id="projectPreview">Preview</button><button id="terminalFolder">Terminal</button><button id="close">×</button></header><div id="tabs"><button id="browse">Files</button><button id="changes">Changes</button><span class="grow"></span><button id="diff" hidden>Diff</button><button id="copy" hidden>Copy</button></div><div id="details" class="row"><button id="up">‹</button><div id="path" dir="auto" class="truncate grow"></div></div><div class="row" id="projectActions"><button id="projectPrefs">Sources</button><button id="designOpen">Design</button><button id="brainOpen">Notes</button></div><div id="files" class="scroll grow"></div><div id="fileTools" class="row" hidden><button id="attach">＋ Context</button><button id="edit">Edit</button></div><pre id="preview" class="scroll grow" hidden></pre></section>
+<dialog id="people" class="manager" aria-label="Agents">
+<header><b class="grow">Agents</b><button data-close>×</button></header>
+<div class="split"><nav><button class="left" id="newPerson">＋ New agent</button><div id="rosterList"></div></nav>
+<div class="body">
+<label>Name<input id="personName" placeholder="e.g. Editor" maxlength="48" autocomplete="off"></label>
+<label>Model<select id="personModel"></select></label>
+<label>Instructions<textarea id="personGuide" rows="4" maxlength="2000" placeholder="What should this agent do?"></textarea></label>
+<h3>Subagents</h3><div id="helpers"></div>
+<small id="personHint"></small>
+<div class="row managerActions"><button id="removePerson">Delete</button><span class="grow"></span><button id="savePerson">Save</button><button id="usePerson" class="primary">Use in chat</button></div>
+</div></div></dialog>
+<dialog id="calendar" class="manager" aria-label="Schedule">
+<header><b class="grow">Scheduled sessions</b><button id="refreshDates">Refresh</button><button data-close>×</button></header>
+<div class="split"><nav><button class="left" id="newDate">＋ New session</button><div id="dateList"></div></nav>
+<div class="body">
+<div id="dateEditor">
+<label>Agent<select id="dateAgent"></select></label>
+<label>Task<textarea id="dateText" rows="4" maxlength="3200" placeholder="Give me a short writing exercise"></textarea></label>
+<div class="grid"><label>Start<input type="datetime-local" id="dateTime" required></label>
+<label>Repeat<select id="dateRepeat"><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label></div>
+<label>Schedule with<select id="dateSource"><option value="mac">This Mac</option><option value="cloud">Cloudflare Free</option></select></label>
+<div id="clockHint" hidden><small>Only a random ID and time go to the clock.</small><button id="clockConnect">Connect clock</button></div>
+<small id="dateHint"></small>
+<div class="row managerActions"><span class="grow"></span><button id="saveDate" class="primary">Schedule</button></div>
+</div>
+<div id="dateDetail" hidden><small id="dateState"></small><h2 id="dateTitle"></h2><p id="datePrompt"></p>
+<p id="dateInfo"></p><p id="dateError" role="status"></p>
+<div class="row managerActions"><button id="removeDate">Remove</button><button id="toggleDate"></button><span class="grow"></span><button id="copyDate">Duplicate</button><button id="openReply" class="primary">Open chat</button></div>
+</div>
+</div></div></dialog>
 <dialog id="prefs" aria-label="Settings"><nav><h3>Settings</h3><input id="findPref" type="search" placeholder="Find a setting" aria-label="Find a setting"></nav>
 <div class="prefMain"><div class="body"><div data-page="General"><h2>General</h2>
 <label>Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
 <label>Message size<select id="size"><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option></select></label>
 <label class="switch">Return to send<input type="checkbox" id="enter"></label>
 <label class="switch">Wrap file previews<input type="checkbox" id="wrap"></label>
-<label class="switch">Save chat history<input id="historySave" type="checkbox"></label><small>Turn off history to start a temporary chat. Saved chats stay on this Mac.</small></div>
+<label class="switch">Save chat history<input id="historySave" type="checkbox"></label></div>
 <div data-page="Replies"><h2>Replies</h2>
 <label>Reply style<select id="style"><option>Concise</option><option>Balanced</option><option>Detailed</option><option>Tutor</option></select></label>
 <label>Custom instructions<textarea id="instructions" rows="3" maxlength="600" placeholder="Preferred language, tone or coding conventions" spellcheck="false"></textarea></label></div>
-<div data-page="Voice & pet"><h2>Voice & pet</h2>
-<label class="switch">Speak replies after dictation<input id="talk" type="checkbox"></label>
-<label>Companion<select id="pet"><option>Nova</option><option>Orbit</option><option>Pip</option><option>Off</option></select></label>
-<label class="switch">Show on desktop<input id="floating" type="checkbox"></label><small>Talk with ⌃⌥Space. Stop with ⌃⌥Esc.</small></div>
+<div data-page="Hardware"><h2>Hardware</h2><div id="device" aria-live="polite"></div>
+<label>Performance<select id="modeSelect"><option>Recommended</option><option>Balanced</option><option>High</option><option>Custom</option></select></label><small id="modeHint"></small>
+<div class="row"><span class="grow"></span><button id="checkMachine">Refresh</button></div></div>
+<div data-page="Models"><h2>Models</h2><div class="row"><button id="useMLX">LM Studio</button><button id="useOllama">Ollama</button><span class="grow"></span><button id="unload">Unload</button></div>
+<p id="engineState"></p><div id="installed"></div><h3>Download models</h3><div id="downloads"></div><p id="modelNotice" role="status"></p></div>
+<div data-page="Cloud"><h2>Cloud APIs</h2><div id="keyRows"></div><small>Mac Keychain · Review before sharing</small>
+<h3>Cloud scheduling</h3><div class="row"><span class="grow">Cloudflare clock</span><small id="clockStatus"></small><button id="clockEdit">Enter code</button><button id="clockSetup" class="primary">Set up</button></div>
+<details><summary>Manual setup</summary><p>In the kstudio source folder, run <code>cd desktop/clock &amp;&amp; sh setup.sh</code> with a Workers Free account. Paste the setup code into Enter code.</p><small>Clocks receive only a time and random ID. Sessions run when kstudio is open.</small></details></div>
 <div data-page="Advanced"><h2>Advanced</h2>
-<label>Reply limit (tokens)<select id="reply"><option>256</option><option>512</option><option>768</option><option>1024</option></select></label>
+<label>Reply limit<select id="reply"><option>256</option><option>512</option><option>768</option><option>1024</option></select></label>
 <label>Creativity <output id="tv"></output><input type="range" min="0" max="1" step="0.1" id="temperature"></label>
-<label>Free memory after<select id="keep"><option value="0">Each reply</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label><div class="privacy"><b>Gemma 4 12B · Ollama</b><p>Chat stays on this Mac. Cloud review needs approval.</p><div class="row"><small class="grow" id="health">Checking…</small><button id="unload">Unload model</button></div></div></div><p id="noMatch" hidden>No matching settings</p></div>
+<label>Release model<select id="keep"><option value="0">After reply</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
+<small id="health"></small></div><p id="noMatch" hidden>No matching settings</p></div>
 <footer class="row"><button data-close>Cancel</button><button class="primary" id="apply">Save</button></footer></div></dialog>
 <dialog id="options"><header><b class="grow">Edit chat</b><button data-close>×</button></header><div class="body">
-<label id="titleLabel">Chat name<input id="title" placeholder="Conversation title" maxlength="80"></label><label id="groupLabel">Collection<input id="groupName" placeholder="Work, learning, ideas…" maxlength="36"></label><label id="pinLabel" class="switch">Pin to top<input type="checkbox" id="pin"></label><footer class="row"><button id="export" title="Export Markdown">Export</button><button id="archive">Archive</button><span class="grow"></span><button id="rename" class="primary">Save</button></footer></div></dialog>
+<label id="titleLabel">Chat name<input id="title" placeholder="Conversation title" maxlength="80"></label><label id="groupLabel">Shared folders<input id="groupName" placeholder="Work, Ideas" maxlength="450"><div class="row" id="knownFolders"></div><small>Chats in a folder share recent context within this project.</small></label><label id="pinLabel" class="switch">Pin to top<input type="checkbox" id="pin"></label><footer class="row"><button id="export" title="Export Markdown">Export</button><button id="archive">Archive</button><span class="grow"></span><button id="rename" class="primary">Save</button></footer></div></dialog>
 <dialog id="editor"><header><b class="grow truncate" id="filename"></b><button data-close>×</button></header>
 <div class="body"><textarea id="source" spellcheck="false"></textarea><pre id="patch" hidden></pre>
 <small>Saving creates a local backup. Review and test generated code before running it.</small>
 <div class="row"><button id="suggest">Use last code block</button><span class="grow"></span><button id="review" class="primary">Review changes</button><button class="primary" hidden id="save">Save file</button></div></div></dialog>
-<dialog id="tools"><header><b class="grow">Apps & tools</b><button data-close>×</button></header>
+<dialog id="tools"><header><b class="grow" id="toolHeading">Apps & tools</b><button data-close>×</button></header>
 <div class="body">
-<div class="row" id="toolNav">
-<button data-pane="apps">Apps</button><button data-pane="agent">Build</button><button data-pane="hybrid">Cloud review</button><button data-pane="online">Safari</button><button data-pane="brain">Memory</button><button data-pane="art">Image</button>
+<div class="row" id="toolNav" hidden>
+<button data-pane="apps">Apps</button><button data-pane="agent">Build</button><button data-pane="design">Design</button><button data-pane="hybrid">AI team</button><button data-pane="online">Safari</button><button data-pane="brain">Memory</button><button data-pane="art">Image</button>
 </div>
 <div id="agent">
 <h3>Build in a temporary workspace</h3>
-<p>Open a trusted project. Gemma reads a selection of files, proposes up to four files and retries a failed check once. Python tests execute in a restricted copy. Review before saving.</p>
+<p>Tests run in a copy. Review changes before saving.</p>
 <textarea id="task" placeholder="Fix the total in prices.py and check the tests…" rows="3" maxlength="2000"></textarea>
-<div class="row"><button id="plan">Plan</button><button id="map">Inspect context</button><button id="testCode">Run tests</button><button id="buildCode" class="primary">Build & check</button></div><label class="switch">Team review · separate Gemma planner and reviewer passes<input id="team" type="checkbox"></label><label class="switch">Log saved filenames in local Obsidian memory<input id="autoNote" type="checkbox"></label>
+<div class="row"><button id="plan">Plan</button><button id="map">Inspect context</button><button id="testCode">Run tests</button><button id="buildCode" class="primary">Build & check</button></div><label class="switch">Team review<input id="team" type="checkbox"></label><label class="switch">Log changes in Obsidian<input id="autoNote" type="checkbox"></label>
 </div>
 <div id="hybrid">
-<h3>Draft, review and verify</h3>
-<p>Only the reviewed prompt is sent. Provider logs and charges may apply.</p>
-<label>Task<textarea id="brief" rows="2" placeholder="Describe a task without private details"></textarea></label>
-<div class="row"><button id="draftAI">1 · Local draft</button><button id="fromPrompt">Use composer text</button></div>
-<label>Editable cloud prompt<textarea id="outgoing" rows="5" placeholder="Paste a public question or create a local draft"></textarea></label>
-<div class="row"><select id="model"><option value="auto">Copilot Auto</option></select><button id="cloudAI" class="primary">2 · Review & send</button></div>
-<label class="switch">Automatically verify cloud replies with Gemma<input type="checkbox" id="cycle" checked></label><div class="row"><button id="toBuild">Use for Build</button><button id="again">Pass reply to another model</button><button id="finalAI">3 · Verify locally</button></div>
+<label>Task<textarea id="brief" rows="3" maxlength="2400" placeholder="Describe a coding or design task"></textarea></label>
+<div class="row"><button id="fromPrompt">Use chat draft</button><button id="draftAI">Local draft</button><span class="grow"></span><button class="primary" id="runTeam">Run team</button></div>
+<p id="roster" aria-live="polite"></p>
+<details id="access"><summary>Providers & usage</summary>
+<p>Confirm your free plan. Billing can’t be verified.</p>
+<div id="providers"></div><small id="quota"></small><button id="manage">Manage keys</button></details>
+<details id="manual"><summary>Review with one model</summary>
+<label>Public prompt<textarea id="outgoing" rows="4" maxlength="3600"></textarea></label>
+<div class="row"><select id="model" aria-label="Reviewer"></select><button id="cloudAI" class="primary">Review & send</button></div>
+<label class="switch">Verify locally<input type="checkbox" id="cycle" checked></label>
+<button id="again">Pass reply to another model</button></details>
+<div class="row"><button id="toBuild">Use for Build</button><button id="finalAI">Verify locally</button></div>
 </div>
-<div id="online"><h3>Search in Safari</h3>
-<input id="url" placeholder="Search Google or enter an HTTPS address"><div class="row"><button class="primary" id="visit">Open in Safari ↗</button><button id="fetchPage">Read URL directly</button></div>
-<p>Once the page loads, let Gemma summarize the active Safari tab on this Mac. Keep the intended page in front.</p><button id="summarizePage">Summarize active tab</button></div>
+<div id="design">
+<div class="row"><button id="mobileView">Mobile</button><button id="desktopView">Desktop</button><span class="grow"></span><button id="saveLayout">Save design</button><button id="exportLayout">Export SVG</button></div>
+<div id="artboard"><canvas id="canvas" width="360" height="420" tabindex="0" aria-label="Select a component, then drag or use arrow keys"></canvas></div>
+<div class="row"><select id="component" aria-label="Component"></select><input id="copyText" maxlength="64" aria-label="Text"><input type="color" id="tint" aria-label="Color"><button id="addText">+ Text</button><button id="addButton">+ Button</button><button id="removeLayer">Remove</button></div>
+<div class="row"><button id="contrast">Check layout</button><button id="attachLayout">Attach to chat</button><button id="saveImage">Save PNG</button><button id="localVision">Review canvas</button><button id="reviewImage">Review image</button></div>
+<small id="designNote" role="status"></small></div>
+<div id="online">
+<div class="row"><input id="url" placeholder="Search or paste a link"><button class="primary" id="visit">Search in Safari ↗</button></div>
+<div class="row"><button id="attachPage">Attach Safari page</button><button id="summarizePage">Summarize page</button><button id="fetchPage">Read link</button></div></div>
 <div id="apps"><div id="cards"></div>
-<div id="accountPanel" hidden><div class="row"><b class="grow" id="serviceName"></b><button id="verifyAccount">Check connection</button></div><select id="connector"></select><input id="argument"><button class="primary" id="readMCP">Review request</button></div>
-<div id="applePanel" hidden><textarea id="appleText" rows="3" maxlength="4000" placeholder="Ask Apple Intelligence on this Mac"></textarea><div class="row"><button id="askApple">Ask on device</button><button id="siri">Open Siri ↗</button></div></div>
-<details id="advanced"><summary>More apps and automation</summary>
-<div class="privacy" id="services"></div>
-<div class="row"><select id="application"></select><button id="launch">Open ↗</button></div>
-<details><summary>Connect another local MCP server</summary><p>Streamable HTTP on 127.0.0.1 only. Start your trusted server first. No authentication headers are sent.</p>
-<input id="endpoint" placeholder="http://127.0.0.1:8000/mcp">
-<button id="listTools">List tools</button><input id="toolName" placeholder="Exact tool name">
-<textarea id="toolArgs" rows="2">{}</textarea><button id="callTool">Review tool call</button></details>
-<h3>n8n · 127.0.0.1:5678</h3>
-<div class="row"><button id="startService">Start</button><button id="stopService">Stop managed instance</button><button id="openService">Open editor ↗</button></div>
-<input id="route" placeholder="webhook/name"><textarea id="payload" rows="2" placeholder="JSON payload">{}</textarea><button id="trigger">Review webhook</button></details></div>
-<div id="brain"><h3>Project memory · Obsidian</h3><p>Appends to a separate Markdown note for this workspace. Other apps may sync your Documents folder. Use Smart context in the composer for automatic local recall and file selection. Temporary chats skip recall.</p>
-<textarea id="memo" rows="4" maxlength="3000" placeholder="Decisions, conventions or preferences to remember"></textarea>
+<div id="accountPanel" hidden><div class="row"><b class="grow" id="serviceName"></b><button id="appKey">Add token</button><button id="discover">More actions</button></div>
+<select id="connector" aria-label="Action"></select><div id="params"></div><button class="primary" id="readMCP">Review</button></div>
+<div id="mcpPanel" hidden><div class="row"><select id="savedServers" aria-label="Server"></select><button id="forgetServer">Forget</button></div>
+<input id="serverName" placeholder="Connection name"><input id="endpoint" placeholder="http://127.0.0.1:8000/mcp">
+<div class="row"><button id="saveServer">Save</button><button id="listTools">List tools</button></div><input id="toolName" placeholder="Tool name" list="mcpNames"><datalist id="mcpNames"></datalist>
+<textarea id="toolArgs" rows="2">{}</textarea><button id="callTool">Review call</button></div>
+</div>
+<div id="brain"><small>Project notes · Obsidian</small><textarea id="memo" rows="4" maxlength="3000" placeholder="Decisions, conventions or preferences to remember"></textarea>
 <div class="row"><button id="remember">Save note</button><button id="recall">Read memory</button><button id="summarise">Draft from chat</button></div></div>
-<div id="art"><h3>Create an illustration</h3><p>Gemma creates simple geometric art entirely on your Mac. Apple illustration requires a supported Image Playground setup.</p>
-<textarea id="concept" rows="3" placeholder="A lighthouse on a cliff at sunset" maxlength="500"></textarea><div class="row"><button class="primary" id="vector">Gemma drawing</button><button id="paint">Image Playground</button><button id="openPlayground">Open Mac app ↗</button></div><img id="picture" hidden alt="Generated illustration"><button id="savePNG" hidden>Save PNG…</button></div>
+<div id="art"><div class="row" id="imageNav"><button id="createTab">Create</button><button id="galleryTab">Gallery</button><span class="grow"></span><button id="importImage">Import</button></div>
+<div id="gallery" hidden></div><div id="maker"><textarea id="concept" rows="3" placeholder="A lighthouse on a cliff at sunset" maxlength="500"></textarea><div class="row"><button class="primary" id="paint">Image Playground</button><button id="vector">Local drawing</button><button id="openPlayground">Open app ↗</button></div></div>
+<img id="picture" hidden alt="Illustration"><div class="row" id="artActions" hidden><button id="postArt" class="primary">Add to chat</button><button id="discussArt">Ask about image</button><button id="canvaArt">Edit in Canva ↗</button><button id="savePNG">Export PNG</button><button id="iconArt">App icon</button><button id="deleteArt">Remove</button></div>
+<div class="row" id="iconOptions" hidden><select id="iconSize" aria-label="Icon size"><option value="512">Android / Web · 512</option><option value="192">Android / Web · 192</option><option value="144">Android · 144</option><option value="96">Android · 96</option><option value="72">Android · 72</option><option value="48">Android · 48</option><option value="32">Favicon · 32</option><option value="1024">App icon · 1024</option></select><button class="primary" id="exportIcon">Save icon</button></div></div>
 <div id="resultBox" hidden><div class="row"><small id="stage" class="grow"></small><button id="useResult">Attach excerpt</button><button id="applyCode" hidden class="primary">Save reviewed files</button></div>
 <pre id="result"></pre></div>
 </div></dialog>
 <dialog id="confirm"><header><b id="purpose" class="grow"></b></header><div class="body"><pre id="detailsText"></pre><div class="row"><button id="deny">Cancel</button><span class="grow"></span><button class="primary" id="accept">Allow once</button></div></div></dialog>
-<dialog id="skills"><header><b class="grow">Local skills</b><button data-close>×</button></header><div class="body"><p>Choose guidance for this conversation. Skills do not execute scripts or connect to services.</p><select id="skillList"></select><pre id="skillPreview"></pre><button class="primary" id="useSkill">Apply to chat</button><details><summary>Add a skill</summary><input id="skillName" placeholder="my-skill"><textarea id="skillBody" rows="5" maxlength="4000" placeholder="Instructions for Gemma"></textarea><button id="createSkill">Save locally</button></details></div></dialog>
-<dialog id="mac"><header><b class="grow">Mac Control</b><button data-close>×</button></header><div class="body">
-<div class="privacy"><b id="macKeys">Checking shortcuts…</b><p id="macState"></p></div>
-<div id="macLive"><b id="macStage">Ready</b><div id="macDetail">Speak or type a task.</div></div>
-<label>Target window<select id="macTarget"><option value="">Open an app by name</option></select></label>
-<div class="row"><button id="talkNow" class="primary grow">Start talking</button></div>
-<div class="row"><input class="grow" id="macInput" maxlength="800" placeholder="Open Calculator"><button id="runNow">Run task</button></div>
-<small>Choose a window or press ⌃⌥Space in the app. Pause to finish.</small>
-<h3>Permissions</h3><div id="macPermissions"></div>
-<small>Enable kstudio in System Settings, then click Refresh.</small>
-<details><summary>Task settings</summary><label class="switch">Preview first step only<input id="dryRun" type="checkbox"></label>
-<label class="switch">Read screen text when needed<input id="readPixels" type="checkbox"></label>
-<small>Captures the active window for on-device text recognition. Avoid sensitive windows.</small>
-<label class="switch">Speak results aloud<input id="controlSpeak" type="checkbox"></label>
-</details><details><summary>Last task</summary><div id="macReport" class="privacy" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto"></div>
-</details><div class="row"><span class="grow"></span><button id="macRefresh">Refresh</button><button class="primary" data-close>Done</button></div>
-</div></dialog>
-<script src="app.js"></script><script src="tools.js"></script><script src="library.js"></script><script src="mac.js"></script></body></html>
+<dialog id="skills"><header><b class="grow">Local skills</b><button data-close>×</button></header><div class="body"><div id="skillList"></div><pre id="skillPreview"></pre><button class="primary" id="useSkill">Apply to chat</button><details><summary>Add a skill</summary><input id="skillName" placeholder="my-skill"><textarea id="skillBody" rows="5" maxlength="4000" placeholder="Instructions"></textarea><button id="createSkill">Save locally</button></details></div></dialog>
+<dialog id="projectForm"><header><b class="grow" id="projectTitle">New project</b><button data-close>×</button></header><div class="body">
+<label>Name<input id="projectName" maxlength="64" placeholder="Project name"></label>
+<div class="row"><span id="projectRoot" class="truncate grow"></span><button id="setRoot">Choose folder</button></div>
+<label>Instructions<textarea id="directions" maxlength="1600" rows="3" placeholder="How should I help?"></textarea></label>
+<h3>Sources</h3><div id="sources"></div><div class="row"><button id="addFiles">＋ Files</button><button id="addFolder">＋ Folder</button><button id="addDrive">＋ Drive</button></div>
+<div class="row" id="driveRow" hidden><input id="driveId" placeholder="Drive folder link or ID"><button id="importDrive">Import</button></div><small id="driveInfo" hidden>Snapshot · Up to 10 text documents. Refresh to update.</small>
+<footer class="row"><span class="grow"></span><button id="saveProject" class="primary">Create</button></footer></div></dialog>
+<script src="app.js"></script><script src="tools.js"></script><script src="library.js"></script><script src="workspace.js"></script><script src="interface.js"></script><script src="agents.js"></script></body></html>

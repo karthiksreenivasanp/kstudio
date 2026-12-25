@@ -15,3 +15,8 @@ backups/
 *.png
 .venv/
 node_modules/
+
+!/desktop/k_studio.png
+!/desktop/logos/
+!/desktop/logos/*.png
+!/docs/icon.png

@@ -1,34 +1,13 @@
 """Explicit local workflows. External calls have a separate approval boundary."""
-import ast, difflib, hashlib, html.parser, http.client, ipaddress, json, os, re, signal, socket, ssl, subprocess as sp, sys, tempfile, threading, time, urllib.parse, uuid
+import ast, difflib, hashlib, html.parser, http.client, ipaddress, json, os, re, signal, socket, ssl, subprocess as sp, sys, tempfile, time, urllib.parse, uuid
 from pathlib import Path
 home=Path.home()
 cli=home/'.local/bin/opencode'
 node=home/'.nodejs/bin/node'
-runtime=home/'Library/Application Support/kstudio/runtime/bin/node'
-n8n=home/'.nodejs/bin/n8n'
 env=dict(HOME=str(home),PATH=f'{node.parent}:{cli.parent}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin',LANG='en_US.UTF-8')
-models=['auto','claude-sonnet-4.6','claude-sonnet-5','claude-sonnet-5.5','claude-opus-4.8','claude-opus-5.5']
 def require(ok,why):
  if not ok:raise ValueError(why)
 def short(text,n):return text.encode()[:n].decode(errors='ignore')
-def cloud(b,text,model):
- require(model in models and 0<len(text.encode())<=16000,'Invalid model or message length.')
- require(not re.search(r'(?i)-----BEGIN .*PRIVATE KEY|gh[pousr]_\w{16}|sk-\w{16}|(?:password|api[_-]?key|secret|token)\s*[:=]\s*\S+',text),'Remove possible credentials before sharing.')
- config=json.loads((b.chat/'opencode.json').read_text())
- servers=json.loads((home/'.config/opencode/opencode.json').read_text())['mcp']['servers']
- require(all(config['mcp']['servers'].get(k,{}).get('disabled') is True for k in servers),'Cloud chat isolation changed. Check the connector configuration.')
- agent=(home/'.config/opencode/agents/chat.md').read_text()
- require(hashlib.sha256(agent.encode()).hexdigest()== '1b65b052ff79423197a6498d07b6344589eed267449a88599abdea652be0e873','Chat agent changed. Review its tool restrictions first.')
- p=sp.run([cli,'run','--archived','--format','json','--title','kstudio review','--agent','chat','--model','github-copilot/'+model],input=text,cwd=b.chat,env=env,capture_output=True,text=True,timeout=120)
- chunks=[]
- for line in p.stdout.splitlines():
-  try:d=json.loads(line)
-  except ValueError:continue
-  require(d.get('type')!='tool_use','Unexpected tool request.')
-  if d.get('type')=='text':chunks.append(d['part']['text'])
- require(p.returncode==0 and chunks,'Cloud response unavailable. Check Copilot access and model allowance.')
- return short('\n'.join(chunks),14000)
-
 class Reader(html.parser.HTMLParser):
  def __init__(self):super().__init__();self.parts=[];self.skip=0
  def handle_starttag(self,t,a):
@@ -52,40 +31,6 @@ def readweb(url):
   return short(url+'\n'+' '.join(' '.join(parser.parts).split()),12000)
  finally:c.close()
 
-def automation(route='healthz',payload=None):
- require(route=='healthz' or re.fullmatch(r'webhook(?:-test)?/[A-Za-z0-9_/-]{1,180}',route),'Use webhook/name or webhook-test/name.')
- c=http.client.HTTPConnection('127.0.0.1',5678,timeout=2 if payload is None else 30)
- try:
-  c.request('GET' if payload is None else 'POST','/'+route,None if payload is None else json.dumps(json.loads(payload)),{'Content-Type':'application/json'})
-  r=c.getresponse();require(200<=r.status<300,'n8n returned HTTP '+str(r.status))
-  return r.read(12000).decode(errors='replace') or 'Accepted'
- finally:c.close()
-def ready():
- try:return json.loads(automation()).get('status')=='ok'
- except Exception:return False
-service=None
-service_lock=threading.Lock()
-def nstart(b):
- global service
- with service_lock:
-  if ready():return 'n8n already online'
-  require(n8n.exists() and runtime.exists(),'n8n is unavailable.')
-  require(b.health()['pressure']=='1','Free memory first.')
-  if service is None or service.poll()!=None:
-   service=sp.Popen([runtime,n8n,'start'],env=env|dict(PATH=str(runtime.parent)+':'+env['PATH'],N8N_HOST='127.0.0.1',N8N_LISTEN_ADDRESS='127.0.0.1',N8N_PORT='5678',N8N_DIAGNOSTICS_ENABLED='false',N8N_VERSION_NOTIFICATIONS_ENABLED='false',N8N_TEMPLATES_ENABLED='false',N8N_PERSONALIZATION_ENABLED='false',N8N_RUNNERS_BROKER_LISTEN_ADDRESS='127.0.0.1'),cwd=home,stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL,start_new_session=True)
-  for _ in range(70):
-   if ready():return 'n8n ready on 127.0.0.1:5678'
-   if service.poll()!=None:break
-   time.sleep(.5)
-  raise ValueError('n8n did not become ready. Check Node compatibility and port 5678.')
-def stopservice():
- with service_lock:
-  if service and service.poll()==None:
-   service.terminate();service.wait(timeout=20)
-   return 'Stopped the n8n process started by kstudio.'
-  return 'No kstudio-managed n8n process.'
-def activity():
- return dict(n8n='online' if ready() else 'installed · offline' if n8n.exists() else 'missing',Nod='running' if sp.run(['/usr/bin/pgrep','-ix','nod'],capture_output=True).returncode==0 else 'installed · stopped' if Path('/Applications/Nod.app').exists() else 'missing',MCP=', '.join(json.loads((home/'.config/opencode/opencode.json').read_text())['mcp']['servers']) if cli.exists() else 'missing')
 def note(b,root):
  path=b.vault/'Projects'/'kstudio'/(re.sub('[^a-zA-Z0-9_-]','-',root.name)+'-'+hashlib.sha256(str(root).encode()).hexdigest()[:12]+'.md')
  require(path.resolve()==path and not path.is_symlink(),'Linked memory path blocked.')
@@ -123,30 +68,36 @@ def snapshot(b,root,text):
   out+='\n'+name+'\n'+short(paths[name].read_text(errors='replace'),1450)
  return short(out,4100)
 
-def infer(b,system,prompt,schema=None):
+def infer(b,system,prompt,schema=None,image=None):
  require(b.lock.acquire(False),'Wait for the current local task.')
  try:
   with (b.store/'inference.lock').open('a') as f:
    b.fcntl.flock(f,b.fcntl.LOCK_EX|b.fcntl.LOCK_NB)
-   h=b.health()
-   require(h['online'] and h['installed'],'Open Ollama and verify local Gemma.')
+   h=b.ready()
+   require(h['online'] and h['installed'],'Check the local Gemma server in Settings → Models.')
    for attempt in range(5):
     if h['pressure']=='1':break
     time.sleep(2);h=b.health()
    require(h['pressure']=='1','Memory pressure remains elevated. Wait and retry.')
-   require(not set(h['loaded'])-{b.MODEL} and sp.run(['/usr/bin/pgrep','-if','llmworker|llama-server|mlx_lm.server'],stdout=sp.DEVNULL).returncode!=0,'Another inference engine is active.')
+   require(not set(h['loaded'])-{b.MODEL} and not b.other_engine(),'Another inference engine is active.')
    body=dict(model=b.MODEL,messages=[dict(role='system',content=system),dict(role='user',content=short(prompt,7200))],stream=True,think=False,keep_alive=b.preferences()['keep'],options=dict(num_ctx=4096,num_predict=1700 if schema else 480,temperature=.15))
+   if image:
+    require(b.engine()=='mlx','LM Studio required.')
+    body['messages'][1]['content']=[dict(type='text',text=prompt),dict(type='image_url',image_url=dict(url='data:image/png;base64,'+image))]
    if schema:body['format']=schema
-   c,r=b.local('chat',body,True)
+   import flow
+   r=flow.stream(b,body)
    try:
     out=''
-    for line in r:
-     d=json.loads(line);out+=d.get('message',{}).get('content','')
+    for d in r:
+     out+=d.get('message',{}).get('content','')
      if d.get('done'):
       require(out and d.get('done_reason')!='length','Output limit reached. Try a smaller task.')
       return json.loads(out) if schema else out
     raise ValueError('Local response incomplete.')
-   finally:c.close()
+   finally:
+    r.close()
+    if b.engine()=='mlx' and not body['keep_alive']:b.engines.lms('unload',b.engines.ID)
  finally:b.lock.release()
 
 def run_suite(folder,args,source=None):
@@ -244,7 +195,6 @@ def action(b,req):
  root=Path(req['path']).resolve()
  require(root in b.projects(),'Select a project.')
  if op=='drawing':return drawing(b,value)
- if op=='status':return activity()
  if op=='memory':return recall(b,root)
  if op=='note':return remember(b,root,value)
  if op=='summarize':
@@ -260,11 +210,8 @@ def action(b,req):
   if op=='apply':return commit(b,root,req['key'])
   if op=='tests':return check(b,root,{})[1]
  require(req.get('approved') is True,'Confirm the external request first.')
- if op=='cloud':return cloud(b,value,req['model'])
+ if op=='cloud':raise ValueError('Use the free provider selector.')
  if op=='readweb':return readweb(value)
- if op=='start':return nstart(b)
- if op=='stop':return stopservice()
- if op=='webhook':return automation(req['route'],value)
  if op=='account':
   name=req['service']
   if name=='GitHub':

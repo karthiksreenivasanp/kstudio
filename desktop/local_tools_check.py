@@ -1,10 +1,9 @@
-import http.server as http,threading,json,connectors,studio
+import http.server as http,threading,json,connectors
 class Echo(http.BaseHTTPRequestHandler):
  def log_message(self,*args):pass
  def do_POST(self):
   msg=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-  if self.path=='/webhook/kstudio-test':out=msg
-  else:
+  if self.path=='/mcp':
    assert self.path=='/mcp'
    method=msg['method']
    if method=='initialize':res={'protocolVersion':'2025-06-18'}
@@ -24,6 +23,5 @@ with http.HTTPServer(('127.0.0.1',5678),Echo) as server:
  endpoint='http://127.0.0.1:5678/mcp'
  assert 'echo' in connectors.loopback(endpoint,'','')
  assert json.loads(connectors.loopback(endpoint,'echo','{"test":42}'))=={'test':42}
- assert json.loads(studio.automation('webhook/kstudio-test','{"ok":true}'))=={'ok':True}
  server.shutdown()
- print('Synthetic MCP discovery, call, webhook and address restrictions passed')
+ print('Synthetic MCP discovery, call and address restrictions passed')

@@ -10,6 +10,7 @@ header,footer,nav,.brand,.github,.cta,.badge,.switch{display:flex;align-items:ce
 header,footer{width:min(90%,1160px);margin:auto;justify-content:space-between;height:90px;font-weight:550;font-size:14px}
 header{position:relative;z-index:1}
 .brand{font-size:24px;letter-spacing:-1px;font-weight:700;gap:6px}
+.brand img{object-fit:cover;border-radius:50%;background:#fff}
 nav{gap:34px;position:absolute;left:50%;transform:translateX(-50%)}
 nav a:hover,footer a:hover{color:#24866c}
 .github,.cta,.badge,.switch{border-radius:40px;gap:9px}
@@ -29,6 +30,8 @@ em{font:italic 1.08em/1 Georgia,serif;letter-spacing:-.055em;color:var(--green)}
 .cta:hover{background:var(--green);transform:translateY(-2px)}
 .land{height:var(--scene);position:absolute;width:100%;z-index:-1;margin-top:calc(-.55 * var(--scene));overflow:hidden;background:linear-gradient(transparent,#ffefca 65%,#d7e5d3)}
 .land canvas{width:100%;height:100%;image-rendering:pixelated}
+.blending-sun{position:absolute;left:85%;top:29%;width:clamp(78px,11vw,150px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%;mix-blend-mode:multiply;opacity:0;transform:translate(-50%,-50%) scale(.58);animation:sun-blend 1.5s cubic-bezier(.2,.85,.3,1) .35s both}
+@keyframes sun-blend{0%{opacity:0;transform:translate(-50%,-50%) rotate(-16deg) scale(.58);filter:saturate(.5)}65%{opacity:.94}100%{opacity:.96;transform:translate(-50%,-50%) rotate(0) scale(1);filter:saturate(1)}}
 #tour{max-width:1000px;width:78%;margin:56px auto 0;position:relative;scroll-margin:24px;text-align:center}
 .switch{padding:5px;background:#fffdf5ed;box-shadow:0 3px 16px #16382d12,0 0 0 1px var(--line);gap:2px;margin-bottom:18px}
 .switch button{padding:7px 19px;border-radius:32px;font-size:14px;font-weight:550}
@@ -76,4 +79,4 @@ h1{font-size:clamp(48px,10.6vw,68px)}em{display:block}
 article{padding-left:62px;position:relative}article img{position:absolute;left:0}h3{margin-top:0}
 footer{font-size:12px}.land{margin-top:-195px;height:365px}
 }
-@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important;animation:none!important}.blending-sun{opacity:.96;transform:translate(-50%,-50%)}}

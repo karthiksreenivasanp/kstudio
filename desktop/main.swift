@@ -1,3 +1,4 @@
+import ImageIO
 import AppKit
 import WebKit
 import UniformTypeIdentifiers
@@ -15,68 +16,44 @@ class Desk:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigation
  var window:NSWindow!
  var web:WKWebView!
  let media=Media()
+ lazy var preview=ProjectPreview()
 
- @MainActor lazy var control:Control = {
-  let value=Control(pet:pet,media:media)
-  value.hud.onShow={ [weak self] in self?.front() }
-  value.hud.onControl={ [weak self] in self?.relay("mac") }
-  value.update={ [weak self] title,detail,on in
-   self?.web?.callAsyncJavaScript("window.macProgress?.(title,detail,on)",arguments:["title":title,"detail":detail,"on":on],in:nil,in:.page,completionHandler:nil)
-  }
-  value.shortcut={ [weak self] text,target in
-   let command=ActionGate.normalize(text)
-   if ["new chat","open settings","open apps","open kstudio","read screen"].contains(command) || command.hasPrefix("search ") {
-    self?.interpret(text,target);return true
-   }
-   return false
-  }
-  return value
- }()
- lazy var pet:Companion = {
-  let c=Companion()
-  c.onAction={ [weak self] cmd in self?.act(cmd,NSWorkspace.shared.frontmostApplication) }
-  return c
- }()
  func front(){
   if window.isMiniaturized{window.deminiaturize(nil)}
   window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
  }
- func relay(_ action:String,_ text:String=""){
-  front()
-  web.callAsyncJavaScript("window.fromPet(action,text)",arguments:["action":action,"text":text],in:nil,in:.page,completionHandler:nil)
- }
- func interpret(_ value:String,_ target:NSRunningApplication?){
-  let spoken=value.trimmingCharacters(in:CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:".!?")))
-  let cmd=spoken.lowercased()
-  if ["new chat","open settings","open apps","open kstudio","read screen","open safari"].contains(cmd){
-   let mapping=["new chat":"new","open settings":"prefs","open apps":"apps","open kstudio":"show","read screen":"screen","open safari":"safari"]
-   act(mapping[cmd]!,target)
-  }else if cmd.hasPrefix("click ") || cmd.hasPrefix("find button "){
-   pet.find(String(spoken.dropFirst(cmd.hasPrefix("click ") ? 6:12)),app:target)
-  }else if cmd.hasPrefix("search "){
-   relay("safari",String(spoken.dropFirst(7)))
-  }else{relay("draft",value)}
- }
- func act(_ cmd:String,_ target:NSRunningApplication?){
-  switch cmd{
-  case "talk":control.talk(target)
-  case "mac":relay("mac")
-  case "cancel":control.cancel()
-  case "screen":
-   pet.capture{[weak self] text,err in
-    if let t=text{self?.relay("selection",t)}
-    else{self?.pet.react("Screen help",err ?? "Cancelled")}
+ var connectingClock=false
+ func connectClock(_ id:Int){
+  guard !connectingClock else{reply(id,["ok":false,"error":"Setup is in progress."]);return}
+  let prompt=NSAlert()
+  prompt.messageText="Set up a Cloudflare clock?"
+  prompt.informativeText="Use a Workers Free account. Sign in through your browser to let Wrangler create or replace the kstudio-clock Worker and its key. Only random IDs and times go to the clock."
+  prompt.addButton(withTitle:"Cancel")
+  prompt.addButton(withTitle:"Set up")
+  guard prompt.runModal() == .alertSecondButtonReturn else{reply(id,["ok":true,"result":Secrets.configured()]);return}
+  connectingClock=true
+  DispatchQueue.global(qos:.userInitiated).async{
+   let setup=Process(),pipe=Pipe()
+   setup.executableURL=URL(fileURLWithPath:"/bin/sh")
+   setup.arguments=[root.appendingPathComponent("clock/setup.sh").path,"--native"]
+   setup.currentDirectoryURL=home
+   setup.environment=["HOME":home.path,"PATH":home.path+"/.nodejs/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin","LANG":"en_US.UTF-8","TMPDIR":NSTemporaryDirectory()]
+   setup.standardInput=FileHandle.nullDevice;setup.standardOutput=pipe;setup.standardError=FileHandle.nullDevice
+   var ok=false
+   do {
+    try setup.run()
+    let data=pipe.fileHandleForReading.readDataToEndOfFile()
+    setup.waitUntilExit()
+    if setup.terminationStatus==0,let value=String(data:data,encoding:.utf8){
+     ok=Secrets.save("clock",value)
+    }
+   } catch {}
+   let saved=ok
+   DispatchQueue.main.async{
+    self.connectingClock=false
+    if saved {self.reply(id,["ok":true,"result":Secrets.configured()])}
+    else{self.reply(id,["ok":false,"error":"Setup incomplete. Check Node.js, Cloudflare sign-in and workers.dev. You can also use the setup script."])}
    }
-  case "find":
-   if let t=pet.ask("Find a button",placeholder:"Enter the exact button label in the active app. You can cancel before pressing."){pet.find(t,app:target)}
-  case "type":
-   if let t=pet.ask("Mac task",placeholder:"Ask about the front app, open another app or describe a short task. Use Mac Control for preview mode."){
-    if control.shortcut?(t,target)==true{return}
-    target?.activate(options:[])
-    DispatchQueue.main.asyncAfter(deadline:.now()+0.35){self.control.start(t,target)}
-   }
-  case "show":front()
-  default:relay(cmd)
   }
  }
  var worker:Process?
@@ -94,7 +71,17 @@ class Desk:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigation
     buffer.append(chunk)
     while let end=buffer.firstIndex(of:10){
      let line=buffer.prefix(upTo:end)
-     if let d=try? JSONSerialization.jsonObject(with:line) as? [String:Any],let id=d["id"] as? Int{self.reply(id,d)}
+     if let d=try? JSONSerialization.jsonObject(with:line) as? [String:Any],let id=d["id"] as? Int{
+      if id == -1 { self.runSession(d) }
+      else if id == -3,let ref=d["ref"] as? String,let text=d["value"] as? String {
+       DispatchQueue.main.async {
+        _ = self.media.handle("intelligence",["value":text]){value,error in
+         self.sendToWorker(["id":-3,"op":"appleResult","ref":ref,"value":value ?? "","error":error ?? ""],-3)
+        }
+       }
+      }
+      else { self.reply(id,d) }
+     }
      buffer.removeSubrange(...end)
     }
    }
@@ -108,7 +95,6 @@ class Desk:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigation
   menu.addItem(withTitle:"Edit",action:nil,keyEquivalent:"").submenu=edit
   for (label,action,key) in [("Undo","undo:","z"),("Cut","cut:","x"),("Copy","copy:","c"),("Paste","paste:","v"),("Select All","selectAll:","a")] {edit.addItem(withTitle:label,action:Selector(action),keyEquivalent:key)}
   NSApp.mainMenu=menu
-  _ = control
   startWorker()
   let conf=WKWebViewConfiguration();conf.websiteDataStore = .nonPersistent()
   conf.userContentController.add(self,name:"desk")
@@ -125,33 +111,65 @@ class Desk:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigation
  func webView(_ webView:WKWebView,decidePolicyFor navigationAction:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
   decisionHandler(navigationAction.request.url?.isFileURL == true && navigationAction.request.url?.standardizedFileURL.path == root.appendingPathComponent("index.html").standardizedFileURL.path ? .allow:.cancel)
  }
+ // A due alarm originates in the private worker, never in the web page.
+ func runSession(_ alarm:[String:Any]){
+  guard let session=alarm["session"] as? String, let due=alarm["due"] as? Int else{return}
+  var req:[String:Any]=["id":-2,"op":"sessions","action":"run","session":session,"due":due]
+  if alarm["clock"] as? String=="cloud"{req["_clock"]=Secrets.read("clock") ?? ""}
+  if alarm["cloud"] as? Bool==true { req["_keys"]=["openrouter":Secrets.read("openrouter") ?? ""] }
+  sendToWorker(req,-2)
+ }
  func reply(_ id:Int,_ obj:Any){
   DispatchQueue.main.async{self.web.callAsyncJavaScript("window.receive(id, response)",arguments:["id":id,"response":obj],in:nil,in:.page,completionHandler:nil)}
  }
  func userContentController(_ c:WKUserContentController,didReceive message:WKScriptMessage){
   guard message.frameInfo.isMainFrame,var req=message.body as? [String:Any],let id=req["id"] as? Int,let op=req["op"] as? String else{return}
-  if op.hasPrefix("mac"){
-   let name=req["name"] as? String ?? ""
-   if op=="macTalk" || op=="macRun"{
-    let target=req["pid"] as? String ?? ""
-    let input=req["text"] as? String ?? ""
-    control.fromPanel(target,op=="macRun" ? input:nil)
+  guard id>0,op != "appleResult",!req.keys.contains(where:{$0.hasPrefix("_")}),
+        !(op=="sessions" && req["action"] as? String=="run") else{return}
+  if op=="sessions" && req["clock"] as? String=="cloud" && req["approved"] as? Bool==true {
+   req["_clock"]=Secrets.read("clock") ?? ""
+  }
+  if (op=="send" || op=="sessions"), req["approved"] as? Bool==true, let names=req["providers"] as? [String] {
+   var keys=[String:String]()
+   for key in Set(names) where ["groq","openrouter","cloudflare"].contains(key) {
+    keys[key]=Secrets.read(key)
+    if key=="cloudflare"{keys["account"]=Secrets.read("account")}
    }
-   if op=="macRequest"{control.request(name)}
-   if op=="macStop"{control.cancel()}
-   if op=="macPref",["dryRun","readPixels","controlSpeak"].contains(name),let v=req["value"] as? Bool{UserDefaults.standard.set(v,forKey:name)}
-   reply(id,["ok":true,"result":control.info()]);return
+   req["_keys"]=keys
   }
-  if op=="companion"{
-   pet.setPet(req["name"] as? String ?? "Off",show:req["show"] as? Bool == true)
-   reply(id,["ok":true,"result":true]);return
+  if op=="clockSetup"{connectClock(id);return}
+  if op=="keyStatus" || op=="keyEdit" {
+   if op=="keyEdit" && !Secrets.edit(req["provider"] as? String ?? "") {
+    reply(id,["ok":false,"error":"Check the key format or unlock Keychain."]);return
+   }
+   reply(id,["ok":true,"result":Secrets.configured()]);return
   }
-  if op=="activity" && control.active {reply(id,["ok":true,"result":true]);return}
-  if op=="activity" {
-   pet.react(req["title"] as? String ?? "kstudio",req["detail"] as? String ?? "",req["state"] as? String ?? "idle")
-   reply(id,["ok":true,"result":true]);return
+  if op=="thermal" {
+   let labels = ["Normal","Warm","Hot","Critical"]
+   let state = ProcessInfo.processInfo.thermalState.rawValue
+   reply(id,["ok":true,"result":labels.indices.contains(state) ? labels[state] : "Unavailable"]);return
   }
-  if media.handle(op,req,{value,err in
+  if op=="pickSources" {
+   let panel=NSOpenPanel()
+   let folder=req["folder"] as? Bool == true
+   panel.canChooseFiles = !folder;panel.canChooseDirectories=folder;panel.canCreateDirectories=folder
+   panel.allowsMultipleSelection = req["multiple"] as? Bool == true
+   panel.prompt=folder ? "Choose folder":"Attach"
+   if !folder {panel.allowedContentTypes=[.text,.sourceCode,.json,.plainText,.commaSeparatedText]}
+   let paths=panel.runModal() == .OK ? panel.urls.map{$0.resolvingSymlinksInPath().path} : []
+   reply(id,["ok":true,"result":paths]);return
+  }
+  if op=="link",req["approved"] as? Bool == true,let svc=req["service"] as? String,
+     let name=["drive":"google","gmail":"google","github":"github","canva":"canva","figma":"figma","huggingface":"huggingface"][svc],
+     !["call","catalog"].contains(req["action"] as? String ?? "") {
+   req["_key"]=Secrets.read(name) ?? ""
+  }
+  if op=="team",req["action"] as? String=="ask" {
+   guard let provider=req["provider"] as? String,["groq","openrouter","cloudflare"].contains(provider),req["approved"] as? Bool==true,let key=Secrets.read(provider) else{reply(id,["ok":false,"error":"Check Keychain access in Settings."]);return}
+   req["_key"]=key
+   if provider=="cloudflare"{req["_account"]=Secrets.read("account") ?? ""}
+  }
+  if op != "intelligence" && media.handle(op,req,{value,err in
    if let e=err {self.reply(id,["ok":false,"error":e])}else{self.reply(id,["ok":true,"result":value ?? ""])}
   }){return}
   if op=="add" {
@@ -159,6 +177,32 @@ class Desk:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigation
    panel.directoryURL=home.appendingPathComponent("Documents/kstudio/Workspace")
    guard panel.runModal() == .OK,let path=panel.url?.path else{reply(id,["ok":true,"result":""]);return}
    req["path"]=path
+  }
+  if op=="projectPreview" {
+   let panel=NSOpenPanel();panel.allowedContentTypes=[.html];panel.prompt="Preview"
+   panel.directoryURL=URL(fileURLWithPath:req["path"] as? String ?? home.path)
+   panel.message="Preview local HTML and CSS. Scripts are off."
+   if panel.runModal() == .OK,let file=panel.url {preview.show(file,false)}
+   reply(id,["ok":true,"result":true]);return
+  }
+  if op=="terminalFolder" {
+   let path=req["path"] as? String ?? ""
+   let folder=URL(fileURLWithPath:path,isDirectory:true)
+   guard folder.hasDirectoryPath,FileManager.default.fileExists(atPath:path),let terminal=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.Terminal") else{reply(id,["ok":false,"error":"Folder unavailable."]);return}
+   NSWorkspace.shared.open([folder],withApplicationAt:terminal,configuration:NSWorkspace.OpenConfiguration()){_,err in
+    if err != nil {self.reply(id,["ok":false,"error":"Could not open Terminal."])}
+    else{self.reply(id,["ok":true,"result":true])}
+   };return
+  }
+  if op=="localImage" {
+   let panel=NSOpenPanel();panel.allowedContentTypes=[.png,.jpeg];panel.prompt="Review locally"
+   guard panel.runModal() == .OK,let url=panel.url else{reply(id,["ok":true,"result":""]);return}
+   guard let src=CGImageSourceCreateWithURL(url as CFURL,nil),
+    let image=CGImageSourceCreateThumbnailAtIndex(src,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1100,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary),
+    let bytes=NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]),bytes.count<2200000 else{
+    reply(id,["ok":false,"error":"Choose a smaller screenshot."]);return
+   }
+   reply(id,["ok":true,"result":bytes.base64EncodedString()]);return
   }
   if op=="attachment" {
    let panel=NSOpenPanel();panel.prompt="Attach text";panel.allowedContentTypes=[.text,.sourceCode,.json,.plainText]
@@ -169,17 +213,22 @@ class Desk:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigation
    guard info?.isRegularFile==true,(info?.fileSize ?? 99999)<=6000,!file.pathComponents.contains(where:{$0.hasPrefix(".")}),file.lastPathComponent.lowercased().range(of:"secret|credential|token|password|auth.json|private.key|[.]pem$|[.]key$",options:.regularExpression)==nil,let value=try? String(contentsOf:file,encoding:.utf8),!value.contains("\0") else{reply(id,["ok":false,"error":"Choose a small UTF-8 text file without credentials."]);return}
    reply(id,["ok":true,"result":["text":value,"name":file.lastPathComponent]]);return
   }
-  if op=="export" {
-   let panel=NSSavePanel();panel.message="Choose a local, unsynced folder to keep your export on this Mac.";panel.nameFieldStringValue="Conversation.md"
+  if op=="export" || op=="exportSVG" {
+   let panel=NSSavePanel();panel.message="Choose a local, unsynced folder to keep your export on this Mac.";panel.nameFieldStringValue=op=="exportSVG" ? "Design.svg":"Conversation.md"
    if panel.runModal() == .OK,let dest=panel.url,let text=req["value"] as? String {
     do{try text.write(to:dest,atomically:true,encoding:.utf8)}catch{reply(id,["ok":false,"error":"Could not export"]);return}
    }
    reply(id,["ok":true,"result":true]);return
   }
   if op=="copy" {
-   NSPasteboard.general.prepareForNewContents(with:.currentHostOnly);NSPasteboard.general.setString(req["value"] as? String ?? "",forType:.string)
-   reply(id,["ok":true,"result":true]);return
+   let board=NSPasteboard.general
+   board.prepareForNewContents(with:.currentHostOnly)
+   let copied=board.setString(req["value"] as? String ?? "",forType:.string)
+   reply(id,["ok":true,"result":copied]);return
   }
+  sendToWorker(req,id)
+ }
+ func sendToWorker(_ req:[String:Any],_ id:Int){
   guard let p=worker,p.isRunning,let pipe=input, var data=try? JSONSerialization.data(withJSONObject:req) else{reply(id,["ok":false,"error":"Local worker unavailable. Restart kstudio."]);return}
   data.append(10);let bytes=data
   queue.async{do{try pipe.fileHandleForWriting.write(contentsOf:bytes)}catch{self.reply(id,["ok":false,"error":"Restart kstudio."])}}

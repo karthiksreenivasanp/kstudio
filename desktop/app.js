@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id),pending=new Map(),drafts=new Map()
 let n=0,db,project,sid='',busy=false,generation=0,version=0,opened='',dir='',raw='',context='',messages=[],temporary=false,settings,src='',composing=false
 window.receive=(id,r)=>{
+ if(id===-2){if(r.changed)window.sessionUpdate?.();return}
+ if('progress' in r){if(busy)$('flag').textContent=r.progress;return}
  const job=pending.get(id);if(!job)return
  if('delta' in r){job.onChunk?.(r.delta);return}
  pending.delete(id);if(r.ok)job.resolve(r.result);else job.reject(Error(r.error))
@@ -11,8 +13,9 @@ function rpc(op,data={},onChunk){
  return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject,onChunk});window.webkit.messageHandlers.desk.postMessage({id,op,...data})})
 }
 function error(e){
- const dlg=document.querySelector('dialog[open]'),msg=e.message||String(e)
- if(dlg){dlg.querySelector('.bad')?.remove();dlg.querySelector('.body').append(el('div',msg,'bad'))}
+ const dlg=Array.from(document.querySelectorAll('dialog[open]')).find(d=>d.matches(':modal')&&!d.inert&&d.contains(document.activeElement))||Array.from(document.querySelectorAll('dialog[open]')).at(-1),msg=e.message||String(e)
+ const body=dlg?.querySelector('.body')
+ if(body){body.querySelector('.bad')?.remove();const notice=el('div',msg,'bad');body.append(notice);notice.scrollIntoView({block:'nearest'})}
  else $('notice').textContent=msg
 }
 window.addEventListener('unhandledrejection',e=>error(e.reason))
@@ -31,54 +34,77 @@ function theme(){
  $('prompt').title=settings.enter?'Return to send · Shift Return for a new line':'⌘ Return to send'
 }
 matchMedia('(prefers-color-scheme: light)').onchange=()=>theme()
+let activeFolders=[],attachedImage=''
+function folderNames(){return [...new Set(db.sessions.filter(x=>x.path===project.path).flatMap(x=>x.folders||[]))]}
 function render(){
  if(!db)return
  $('projects').replaceChildren();$('history').replaceChildren()
- for(const p of db.projects.filter(p=>!p.chat))button($('projects'),p.name,()=>select(p),'▱',p.path===project?.path)
- const q=$('search').value.toLowerCase()
- const sections=new Map()
+ for(const p of db.projects.filter(p=>!p.chat)){
+  const row=el('div','','row')
+  button(row,p.name,()=>select(p),'▱',p.path===project?.path)
+  const edit=el('button','•••');edit.title='Edit '+p.name;edit.onclick=()=>editProject(p)
+  row.append(edit);$('projects').append(row)
+ }
+ const q=$('search').value.toLowerCase(),sections=new Map()
  for(const s of db.sessions){
-  if(!(s.title+' '+s.folder).toLowerCase().includes(q))continue
+  if(!(s.title+' '+(s.folders||[]).join(' ')).toLowerCase().includes(q))continue
   const p=db.projects.find(p=>p.path===s.path)
   if(!p)continue
-  const name=s.pin?'★ Pinned':s.folder||(p.chat?'Recent':p.name)
-  if(!sections.has(name)){const g=el('div','');if(name!=='Recent')g.append(el('div',name,'collection'));sections.set(name,g);$('history').append(g)}
-  button(sections.get(name),s.title,()=>select(p,s.id),'',s.id===sid)
+  const groups=s.folders?.length?s.folders:['']
+  for(const folder of groups){
+   const groupKey=JSON.stringify([p.path,folder])
+   if(!sections.has(groupKey)){
+    const g=el('div','')
+    if(folder||!p.chat){
+     const h=el('div','','row collection'),label=(p.chat?'':p.name+(folder?' / ':''))+folder
+     const create=el('button','＋');create.title='New chat in '+label;create.onclick=()=>select(p,'',false,folder?[folder]:[])
+     h.append(el('span',label,'grow truncate'),create);g.append(h)
+    }
+    sections.set(groupKey,g);$('history').append(g)
+   }
+   const row=el('div','','row')
+   button(row,(s.pin?'★ ':'')+s.title,()=>select(p,s.id),'',s.id===sid)
+   const edit=el('button','•••','editChat');edit.title='Edit chat';edit.onclick=async()=>{if(busy)return;if(sid!==s.id)await select(p,s.id);if(sid===s.id)$('menu').click()}
+   row.append(edit);sections.get(groupKey).append(row)
+  }
  }
  if(!$('history').childElementCount)$('history').append(el('small',q?'No matches':'No chats yet'))
 }
-async function refresh(){db=await rpc('list');settings=db.prefs;theme();render()}
-function draft(){return sid||project?.path}
+async function refresh(){db=await rpc('list');settings=db.prefs;window.fillLeads?.();theme();render()}
+function draft(){return sid||JSON.stringify([project?.path,activeFolders])}
 function attach(text='',name=''){
- context=text;$('attachedName').textContent=name;$('attached').hidden=!text
+ if(!text)attachedImage=''
+ context=text;$('attachedName').textContent=name;$('attached').hidden=!text&&!attachedImage
 }
 function controls(){
+ $('images').disabled=$('more').disabled=busy
  $('send').textContent=busy?'■':'↑';$('send').title=busy?'Stop':'Send';$('send').disabled=!project
  $('temp').classList.toggle('on',temporary)
  $('temp').disabled=busy||!settings?.history
  $('retry').hidden=busy||!messages.some(m=>m[0]==='user')
  $('menu').disabled=busy||!messages.length
- $('flag').textContent=busy?'Generating on this Mac…':temporary?'Temporary · Not saved to history':''
+ $('flag').textContent=busy?'Working…':temporary?'Temporary · Not saved to history':''
  $('new').hidden=!!project?.chat&&!$('rail').hidden
  $('readAloud').hidden=!messages.some(m=>m[0]==='assistant')
  $('menu').hidden=!messages.length
+ $('activeSkill').disabled=busy
  $('temp').setAttribute('aria-pressed',String(temporary))
  $('send').setAttribute('aria-label',$('send').title)
- for(const id of ['new','chat','add','studio','quickBuild','quickHybrid','mic','refresh','paper','attach','detach'])$(id).disabled=busy
+ for(const id of ['agents','buildOpen','schedule','lead','new','chat','add','studio','mic','refresh','paper','attach','detach'])$(id).disabled=busy
 }
 function draw(){
  const t=$('thread');t.replaceChildren(...messages.map(message))
  $('landing').hidden=!!messages.length;t.hidden=!messages.length;t.scrollTop=t.scrollHeight
 }
-async function select(p,id='',temp=false){
+async function select(p,id='',temp=false,folders=[]){
  if(busy||!p)return
  if(project&&!temporary)drafts.set(draft(),$('prompt').value)
- window.dictated=false;$('skill').dataset.name='';$('skill').textContent='Skills'
+ window.fillLeads?.(db.sessions.find(x=>x.id===id)?.agent||'main');window.resetSkills?.();activeFolders=id?db.sessions.find(x=>x.id===id)?.folders||[]:folders;window.dictated=false
  if(window.clearTools)window.clearTools();const g=++generation;version++;project=p;sid=id;dir='';opened='';raw='';src='';messages=[];temporary=temp||!settings.history
  $('prompt').value=temporary?'':drafts.get(draft())||'';$('prompt').style.height='auto';attach()
- $('notice').textContent='';$('crumb').textContent=db.sessions.find(s=>s.id===sid)?.title||p.name;$('crumb').title=p.path
+ $('notice').textContent='';$('crumb').textContent=db.sessions.find(s=>s.id===sid)?.title||activeFolders.join(' · ')||p.name;$('crumb').title=p.path
  $('greet').textContent=p.chat?'What’s on your mind?':'Work on '+p.name
- $('sub').textContent=p.chat?'':'Open a file and add context to discuss it. Review edits before saving.'
+ $('sub').textContent=activeFolders.join(' · ')
  $('ideas').replaceChildren()
  for(const [label,prefix] of p.chat?[['Explain a concept','Explain this in simple terms: '],['Draft a message','Help me write a message about '],['Compare options','Compare these options: ']]:[['Explain file','Explain the attached code and its dependencies.'],['Review changes','Review the attached diff for regressions.'],['Fix a bug','Propose a corrected version of the attached code. The issue is ']]){
   const b=el('button',label);b.onclick=()=>{$('prompt').value=prefix;$('prompt').focus()};$('ideas').append(b)
@@ -90,19 +116,132 @@ async function select(p,id='',temp=false){
 }
 function message([kind,text]){
  let node=el('div','','msg '+kind)
+ if(kind==='image'){
+  const img=el('img','');img.alt='Chat image';node.append(img)
+  const src=text.startsWith('data:')?Promise.resolve(text):rpc('image',{action:'get',image:text}).then(x=>'data:image/png;base64,'+x)
+  src.then(url=>{img.onload=()=>{if(node.isConnected&&node===node.parentNode.lastElementChild)$('thread').scrollTop=$('thread').scrollHeight};img.src=url;img.onclick=()=>viewArt(url,text)}).catch(()=>node.textContent='Image removed')
+  return node
+ }
  if(kind!=='assistant'){node.textContent=text;return node}
- text.split(/(```[\s\S]*?```)/).forEach((s,i)=>{
- if(i%2){node.append(el('pre',s.slice(3,-3).replace(/^[\w-]*\n/,'')));return}
- for(const bit of s.replace(/^(\s*)[*-] +/gm,'$1• ').split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/))node.append(bit.startsWith('**')?el('b',bit.slice(2,-2)):bit.startsWith('`')?el('code',bit.slice(1,-1)):document.createTextNode(bit))
- });return node
+ renderReply(node,text)
+ return node
+}
+// Build a small Markdown subset from text nodes. Never interpret model HTML.
+function inlineText(parent,text,strong=true){
+ const pieces=strong?/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g:/(`[^`\n]+`)/g
+ text.split(pieces).forEach((bit,i)=>{
+  if(i%2===0){if(bit)parent.append(document.createTextNode(bit));return}
+  if(bit[0]==='`')parent.append(el('code',bit.slice(1,-1)))
+  else{
+   const bold=el('strong','')
+   inlineText(bold,bit.slice(2,-2),false)
+   parent.append(bold)
+  }
+ })
+}
+function codePanel(language){
+ const box=el('div','','snippet'),bar=el('div','','snippetBar')
+ const copy=el('button','Copy code'),pre=el('pre',''),code=el('code','')
+ pre.append(code)
+ copy.setAttribute('aria-live','polite')
+ copy.title='Copy code'
+ let reset
+ copy.onclick=async()=>{
+  clearTimeout(reset)
+  try{
+   if(!await rpc('copy',{value:code.textContent}))throw Error('Clipboard unavailable')
+   copy.textContent='Copied ✓'
+  }catch{
+   const selection=window.getSelection()
+   const range=document.createRange();range.selectNodeContents(code)
+   selection.removeAllRanges();selection.addRange(range)
+   copy.textContent='Press ⌘C'
+  }
+  reset=setTimeout(()=>copy.textContent='Copy code',1800)
+ }
+ bar.append(el('span',language||'Code','grow truncate'),copy)
+ box.append(bar,pre)
+ return {box,code,copy}
+}
+function renderReply(node,text,streaming=false){
+ const parts=document.createDocumentFragment()
+ const blocks=[...node.querySelectorAll('.snippet')]
+ let block=0,fence='',source='',panel,paragraph,list
+ function finishCode(closed){
+  if(panel.code.textContent!==source)panel.code.textContent=source
+  panel.copy.disabled=!source||(!closed&&streaming)
+  panel.copy.title=panel.copy.disabled?'Waiting for code':'Copy code'
+  parts.append(panel.box);panel=null;source=''
+ }
+ // Keep original whitespace and line endings inside fenced code.
+ for(const row of text.match(/[^\n]*\n|[^\n]+$/g)||[]){
+  const line=row.replace(/\r?\n$/,'')
+  if(panel){
+   const end=line.trim()
+   if(end.length>=fence.length&&end[0]===fence[0]&&/^(`+|~+)$/.test(end))finishCode(true)
+   else source+=row
+   continue
+  }
+  const open=line.match(/^\s*(`{3,}|~{3,})[ \t]*([^`~]*)$/)
+  if(open){
+   paragraph=list=null;fence=open[1]
+   const language=open[2].trim().split(/\s/)[0]
+   panel=blocks[block++]?.parts||codePanel(language)
+   panel.box.parts=panel
+   panel.box.querySelector('span').textContent=language||'Code'
+   continue
+  }
+  if(!line.trim()){paragraph=list=null;continue}
+  const heading=line.match(/^ {0,3}(#{1,6})[ \t]+(.+?)\s*$/)
+  if(heading){
+   paragraph=list=null
+   const title=el('h'+heading[1].length,'')
+   inlineText(title,heading[2].replace(/[ \t]+#+$/,''))
+   parts.append(title);continue
+  }
+  const bullet=line.match(/^\s*(?:[-*+]|(\d{1,9})[.)])[ \t]+(.+)$/)
+  if(bullet){
+   paragraph=null
+   const type=bullet[1]?'ol':'ul'
+   if(list?.localName!==type){
+    list=el(type,'');if(bullet[1])list.start=Number(bullet[1]);parts.append(list)
+   }
+   const item=el('li','');inlineText(item,bullet[2]);list.append(item);continue
+  }
+  list=null
+  if(!paragraph){paragraph=el('p','');parts.append(paragraph)}
+  else paragraph.append(document.createTextNode('\n'))
+  inlineText(paragraph,line)
+ }
+ if(panel)finishCode(false)
+ node.replaceChildren(parts)
 }
 async function send(){
  if(!project||$('send').disabled||document.querySelector('dialog[open]'))return
  if(busy){$('flag').textContent='Stopping…';await rpc('stop');return}
  const text=$('prompt').value.trim()
  if(!text)return
- window.activity?.('Gemma','Generating on this Mac','work');busy=true;controls();$('notice').textContent=''
+ const agent=$('lead').value
+ busy=true;controls();$('notice').textContent=''
+ let consent
+ const pictureRequest=imageRequest(text)
+ try{
+  consent=pictureRequest?{}:await reviewAgent(agent,text)
+  if(!consent||$('prompt').value.trim()!==text||!busy){busy=false;controls();return}
+ }catch(e){busy=false;controls();error(e);return}
  const old=draft(),thread=$('thread'),attached=context
+ if(pictureRequest){
+  busy=true;controls();$('notice').textContent='Open Image Playground to finish your image.'
+  $('prompt').value='';$('prompt').style.height='auto'
+  try{
+   const png=await rpc('illustrate',{value:pictureRequest});
+   await window.addImageToChat?.('data:image/png;base64,'+png,text)
+   if(!window.addImageToChat)throw Error('Could not add the image to chat.')
+   $('notice').textContent='';window.activity?.('Image ready','Apple Image Playground')
+  }catch(e){$('prompt').value=text;error(e)}
+  finally{busy=false;controls()}
+  return
+ }
  $('prompt').value='';$('prompt').style.height='auto'
  $('landing').hidden=true;thread.hidden=false
  const answer=el('div','','msg assistant'),question=message(['user',text])
@@ -110,16 +249,23 @@ async function send(){
  let chunk='',frame
  function flush(){
   const follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<110
-  answer.append(document.createTextNode(chunk));chunk='';frame=0
+  renderReply(answer,chunk,true);frame=0
   if(follow)thread.scrollTop=thread.scrollHeight
  }
  try{
-  const result=await rpc('send',{...data(),text,skill:$('skill').dataset.name||'',smart:$('smart').classList.contains('selected'),context:attached,temporary,prior:temporary?messages.slice(-20):[]},token=>{
+  const chosen=db.agents.items.find(item=>item.id===agent)
+  const smart=Boolean(chosen&&(chosen.model==='local'||chosen.children?.length))
+  const agentic=/\b(?:plan|compare|organize|review|implement|update|edit|build|research|check|fix|search|summari[sz]e|create|write|test|inspect|investigate|design)\b/i.test(text)
+  const result=await rpc('send',{...data(),agent,...consent,text,folders:activeFolders,skills:selectedSkills(),image:attachedImage,smart,agentic,context:attached,temporary,prior:temporary?messages.slice(-20):[]},token=>{
    chunk+=token;if(!frame)frame=requestAnimationFrame(flush)
   })
   if(!result)throw Error('Stopped. Your question is restored below.')
   sid=result.sid;messages=result.messages;drafts.delete(old);attach()
-  window.activity?.('Reply ready','Gemma · Local chat');answer.replaceWith(message(messages.at(-1)))
+  const follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<110
+  if(frame){cancelAnimationFrame(frame);frame=0}
+  renderReply(answer,messages.at(-1)[1])
+  if(follow)thread.scrollTop=thread.scrollHeight
+  window.activity?.('Reply ready','Gemma · Local chat')
   if(settings.talk&&window.dictated)rpc('speak',{value:messages.at(-1)[1]}).catch(error)
   window.dictated=false
   if(result.truncated)$('notice').textContent='Reply limit reached. Ask to continue or raise the limit in Settings.'
@@ -128,6 +274,12 @@ async function send(){
   window.activity?.('Reply stopped','Check kstudio');question.remove();answer.remove();$('prompt').value=text+($('prompt').value?'\n'+$('prompt').value:'');error(e)
   if(!messages.length)draw()
  }finally{if(frame)cancelAnimationFrame(frame);busy=false;controls()}
+}
+function imageRequest(value){
+ const s=value.trim()
+ const intent=/^(?:please\s+)?(?:create|generate|draw|paint|make)\s+(?:(?:me|a|an|the)\s+)*(?:image|picture|photo|illustration|artwork|graphic|wallpaper|poster|logo|banner|icon)\b/i
+ if(!intent.test(s))return ''
+ return s.replace(/^(?:please\s+)?(?:create|generate|draw|paint|make)\s+(?:(?:me|a|an|the)\s+)*/i,'').trim()||s
 }
 async function files(folder=''){
  const token=++version,g=generation
@@ -182,18 +334,18 @@ $('attach').onclick=()=>{
 function dialog(id){$(id).querySelector('.bad')?.remove();$(id).showModal();$(id).scrollTop=0}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 function health(h){
- $('health').textContent=!h.online?'Ollama is closed':!h.installed?'Local model unavailable':h.pressure!=='1'?'Memory pressure elevated':h.loaded.includes('gemma4:12b')?'Gemma loaded':'Ready · Model unloaded'
- $('unload').disabled=busy||!h.loaded.includes('gemma4:12b')
+ $('health').textContent=!h.online?'Local server offline':!h.installed?'Local model unavailable':h.pressure!=='1'?'Memory pressure elevated':h.loaded.includes(h.model)?'Model loaded':'Model unloaded'
+ $('unload').disabled=busy||!h.loaded.includes(h.model)
 }
-const prefIds=['pet','floating','talk','theme','size','style','reply','keep','temperature','instructions','wrap','enter','historySave']
+const prefIds=['modeSelect','theme','size','style','reply','keep','temperature','instructions','wrap','enter','historySave']
 $('settings').onclick=async()=>{
  if(!settings)return
  for(const id of prefIds){
-  let v=settings[id==='historySave'?'history':id]
+  let v=settings[id==='historySave'?'history':id==='modeSelect'?'mode':id]
   $(id)[$(id).type==='checkbox'?'checked':'value']=v
  }
  $('tv').textContent=settings.temperature
- $('apply').disabled=busy
+ $('apply').disabled=busy;window.machineRefresh?.(true).catch(error)
  showPrefs();dialog('prefs');health(await rpc('health'))
 }
 $('temperature').oninput=()=>$('tv').textContent=$('temperature').value
@@ -203,8 +355,9 @@ $('apply').onclick=async()=>{
  const changed={}
  for(const id of prefIds){
   const e=$(id)
-  changed[id==='historySave'?'history':id]=e.type==='checkbox'?e.checked:['size','reply','keep','temperature'].includes(id)?Number(e.value):e.value
+  changed[id==='historySave'?'history':id==='modeSelect'?'mode':id]=e.type==='checkbox'?e.checked:['size','reply','keep','temperature'].includes(id)?Number(e.value):e.value
  }
+ window.applyMode?.(changed)
  const reset=settings.history!==changed.history
  settings=await rpc('prefs',{value:changed});theme();$('prefs').close()
  if(reset){const savedDraft=$('prompt').value;select(project);$('prompt').value=savedDraft}
@@ -212,10 +365,15 @@ $('apply').onclick=async()=>{
 $('menu').onclick=()=>{
  $('title').value=db.sessions.find(s=>s.id===sid)?.title||''
  for(const id of ['titleLabel','rename','archive','pinLabel','groupLabel'])$(id).hidden=!sid
- const entry=db.sessions.find(s=>s.id===sid);$('groupName').value=entry?.folder||'';$('pin').checked=!!entry?.pin
+ const entry=db.sessions.find(s=>s.id===sid);$('groupName').value=(entry?.folders||[]).join(', ');$('pin').checked=!!entry?.pin
+ $('knownFolders').replaceChildren()
+ for(const f of folderNames()){
+  const b=el('button',f);b.type='button';b.onclick=e=>{e.preventDefault();const names=$('groupName').value.split(',').map(x=>x.trim()).filter(Boolean);$('groupName').value=(names.includes(f)?names.filter(x=>x!==f):[...names,f]).join(', ')}
+  $('knownFolders').append(b)
+ }
  dialog('options')
 }
-$('rename').onclick=async()=>{await rpc('rename',{...data(),title:$('title').value});await rpc('organize',{...data(),folder:$('groupName').value,pin:$('pin').checked});$('options').close();await refresh();$('crumb').textContent=$('title').value.trim()}
+$('rename').onclick=async()=>{await rpc('rename',{...data(),title:$('title').value});await rpc('organize',{...data(),folders:$('groupName').value.split(','),pin:$('pin').checked});$('options').close();await refresh();activeFolders=db.sessions.find(x=>x.id===sid)?.folders||[];$('crumb').textContent=$('title').value.trim()}
 $('archive').onclick=async()=>{await rpc('archive',data());$('options').close();await refresh();select(project)}
 $('export').onclick=()=>rpc('export',{value:messages.map(([role,text])=>'## '+(role==='user'?'You':'kstudio')+'\n\n'+text).join('\n\n')})
 $('edit').onclick=()=>{
@@ -248,6 +406,7 @@ controls();refresh().then(()=>$('chat').click())
 // Keep the same controls and keyboard shortcuts in compact and wide layouts.
 const pages=[...document.querySelectorAll('[data-page]')]
 function showPrefs(index=0){
+ if(index===4||index===3)window.loadProviders?.().catch(error)
  $('findPref').value=''
  pages.forEach((page,i)=>{
   page.hidden=i!==index
@@ -265,6 +424,7 @@ pages.forEach((page,i)=>{
 $('findPref').oninput=()=>{
  const q=$('findPref').value.toLowerCase().trim()
  if(!q)return showPrefs()
+ window.loadProviders?.().catch(error)
  pages.forEach((p,i)=>{
   p.hidden=$('pref'+i).hidden=!(p.dataset.page+' '+p.textContent).toLowerCase().includes(q)
   $('pref'+i).setAttribute('aria-pressed',String(!p.hidden))
@@ -285,27 +445,27 @@ quick.addEventListener('click',e=>{if(e.target.closest('button'))quick.hidePopov
 function chips(){
  const skill=$('skill').dataset.name
  $('activeSkill').hidden=!skill;$('activeSkill').textContent=skill||''
- $('activeContext').hidden=!$('smart').classList.contains('selected')
- $('smart').setAttribute('aria-pressed',String(!$('activeContext').hidden))
 }
 $('activeSkill').onclick=()=>$('skill').click()
-$('activeContext').onclick=()=>$('smart').click()
+$('buildOpen').onclick=()=>window.openTool('agent')
 const watch=new MutationObserver(chips)
-for(const id of ['skill','smart'])watch.observe($(id),{attributes:true,attributeFilter:['class','data-name']})
+watch.observe($('skill'),{attributes:true,attributeFilter:['class','data-name']})
 const icons={
+ agents:'M14 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7M16 4a3 3 0 0 1 0 6M17 13a5 5 0 0 1 5 5v2',
+ build:'M4 5h16v10H4zM8 19h8M12 15v4M7 8l2 2-2 2m4 0h4',
+ schedule:'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9h18M8 2v4M16 2v4M12 12v3l2 1',
  chat:'M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 4l3 3M9 12l10-10 3 3-10 10-4 1z',
- add:'M2 7V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
- macButton:'M3 4h18v13H3zM8 21h8M12 17v4M7 8l3 2.5L7 13M13 13h4',
+ images:'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1M3 17l5-5 4 4 4-5 5 6M14 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  studio:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  settings:'M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
  toggle:'M3 4h18v16H3zM9 4v16',more:'M4 12h16M12 4v16',
  mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4',
- startVoice:'M3 10v4M7.5 6v12M12 2v20M16.5 7v10M21 10v4'
 }
 for(const [id,path] of Object.entries(icons)){
- const b=$(id),target=b.querySelector('.glyph')||b
+ const b=$(id);if(!b)continue
+ const target=b.querySelector('.glyph')||b
  if(b.title)b.setAttribute('aria-label',b.title)
  target.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>'
- if(id==='startVoice')b.append('Talk')
+
 }
 document.querySelectorAll('[data-close]').forEach(b=>{if(b.textContent==='×')b.setAttribute('aria-label','Close')})

@@ -73,17 +73,17 @@ final class Media {
     callback("OK",nil)
 
    case "saveImage":
-    let panel=NSSavePanel();panel.allowedContentTypes=[.png];panel.nameFieldStringValue="kstudio.png"
+    let panel=NSSavePanel();panel.allowedContentTypes=[.png];panel.nameFieldStringValue=(req["size"] as? Int).map { "icon-\($0).png" } ?? "kstudio.png"
     if panel.runModal() == .OK,let url=panel.url,let data=Data(base64Encoded:text){
      do{try data.write(to:url,options:.atomic)}catch{callback(nil,"Could not save.");return true}
     }
     callback("OK",nil)
    case "launch":
-    let names=["Nod","Ollama","Obsidian","Safari","Terminal","Visual Studio Code","Xcode","Finder","Notes","Calculator","Figma","Canva"]
+    let names=["Ollama"]
     guard req["approved"] as? Bool == true else{callback(nil,"Confirm first.");return true}
     if names.contains(text),let path=NSWorkspace.shared.fullPath(forApplication:text) {
      NSWorkspace.shared.openApplication(at:URL(fileURLWithPath:path),configuration:NSWorkspace.OpenConfiguration()){app,_ in callback(app == nil ? nil:"Opened "+text,app == nil ? "Launch failed.":nil)}
-    }else if let u=URL(string:text),u.host != nil,u.user==nil,u.password==nil,(u.scheme=="https" || text=="http://127.0.0.1:5678/"),u.scheme != nil {apple.safari(u,callback)}
+    }else if let u=URL(string:text),u.host != nil,u.user==nil,u.password==nil,u.scheme=="https",u.scheme != nil {apple.safari(u,callback)}
     else{callback(nil,"Application unavailable or invalid HTTPS URL.")}
    default:return false
   }
